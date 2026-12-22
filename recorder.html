@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Запись заезда</title>
+<style>
+:root { color-scheme: dark; --bg: #12161D; --ink: #EEF0F3; --muted: #A9B3C1; --line: #323B49; --go: #F47230; --bad: #FF8AA0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 -apple-system, system-ui, sans-serif;
+  padding: calc(20px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); }
+main { max-width: 480px; margin: 0 auto; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-size: 20px; margin: 32px 0 8px; }
+#hint { min-height: 78px; margin: 0 0 16px; font-size: 19px; }
+#hint.bad, #warn { color: var(--bad); }
+#warn:empty { display: none; }
+#time { font-size: 64px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; margin: 8px 0 20px; }
+button { width: 100%; min-height: 56px; border: 1px solid var(--line); border-radius: 14px; background: none; color: var(--ink);
+  font-family: inherit; font-size: 18px; line-height: 1.2; font-weight: 600; padding: 12px 16px; margin-top: 12px; touch-action: manipulation; }
+button.main { min-height: 88px; font-size: 24px; background: var(--go); border-color: var(--go); color: #12161D; }
+button.stop { background: var(--ink); border-color: var(--ink); }
+button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+button:disabled { opacity: .5; }
+[hidden] { display: none !important; }
+dl { display: grid; grid-template-columns: 1fr auto; margin: 24px 0 0; }
+dt, dd { margin: 0; padding: 10px 0; border-top: 1px solid var(--line); }
+dt { color: var(--muted); }
+dd { text-align: right; font-variant-numeric: tabular-nums; }
+ol { padding-left: 22px; margin: 0; } li { margin: 6px 0; }
+.note { color: var(--muted); font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Запись заезда</h1>
+<p id="hint" role="status">Включите датчики и разрешите доступ к движению и геопозиции.</p>
+<p id="warn" role="alert"></p>
+<div id="time">0:00</div>
+<button id="act" class="main">Включить датчики</button>
+<button id="share" hidden>Сохранить файл</button>
+<button id="drop" hidden>Удалить эту запись с телефона</button>
+<dl>
+<dt>Гироскоп, раз в секунду</dt><dd id="mhz">нет</dd>
+<dt>GPS, раз в секунду</dt><dd id="ghz">нет</dd>
+<dt>Точность GPS</dt><dd id="acc">нет</dd>
+<dt>Скорость</dt><dd id="spd">нет</dd>
+<dt>Экран не гаснет</dt><dd id="lock">нет</dd>
+</dl>
+<h2>Как записывать</h2>
+<ol>
+<li>Жёстко закрепите телефон в машине, чтобы он не качался.</li>
+<li>Встаньте на ровном месте и начните запись. Пять секунд не двигайтесь.</li>
+<li>До и после заноса проедьте прямо 2–3 секунды.</li>
+<li>Не сворачивайте Safari и не гасите экран: запись прервётся.</li>
+<li>Остановитесь, завершите запись и сохраните файл.</li>
+</ol>
+<p class="note">Не трогайте телефон на ходу. Запись остаётся в памяти телефона, страница никуда её не отправляет. В файле есть координаты поездки.</p>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const HEADER = "# drift-recorder v1; время в мс от 1970\n" +
+  "# m,t,ax_g,ay_g,az_g,ax,ay,az,rot_alpha,rot_beta,rot_gamma,interval\n" +
+  "# o,t,alpha,beta,gamma,compass,compass_acc\n" +
+  "# g,t_fix,t_arrival,lat,lon,acc,speed,heading,alt\n# e,t,event\n";
+let state = "idle", run = 0, startedAt = 0, buf = [], db = null, file = null, saved = false, lock = null, writeError = false;
+const seen = { m: [], g: [] };
+let lastFix = null;
+
+const now = () => performance.timeOrigin + performance.now();
+const cell = v => v === null || v === undefined || Number.isNaN(v) ? "" : typeof v === "number" ? String(+v.toFixed(7)) : v;
+const row = (...v) => { if (state === "rec") buf.push(v.map(cell).join(",")); };
+const tick = k => { const t = performance.now(); seen[k].push(t); while (seen[k][0] < t - 5000) seen[k].shift(); };
+function rate(k) {
+  const s = seen[k], t = performance.now();
+  if (s.length < 2 || t - s[s.length - 1] > 3000) return 0;
+  return (s.length - 1) * 1000 / (s[s.length - 1] - s[0]);
+}
+
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity || {}, a = e.acceleration || {}, r = e.rotationRate || {};
+  if (r.alpha === null || r.alpha === undefined) return;
+  tick("m");
+  row("m", performance.timeOrigin + e.timeStamp, g.x, g.y, g.z, a.x, a.y, a.z, r.alpha, r.beta, r.gamma, e.interval);
+}
+function onTurn(e) {
+  row("o", performance.timeOrigin + e.timeStamp, e.alpha, e.beta, e.gamma, e.webkitCompassHeading, e.webkitCompassAccuracy);
+}
+function onFix(p) {
+  const c = p.coords;
+  tick("g"); lastFix = c;
+  row("g", p.timestamp, now(), c.latitude, c.longitude, c.accuracy, c.speed, c.heading, c.altitude);
+}
+
+const openDb = () => new Promise((ok, no) => {
+  const q = indexedDB.open("drift-recorder", 1);
+  q.onupgradeneeded = () => q.result.createObjectStore("chunks", { autoIncrement: true });
+  q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
+});
+const tx = (mode, work) => new Promise((ok, no) => {
+  const t = db.transaction("chunks", mode), q = work(t.objectStore("chunks"));
+  t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error);
+});
+// Пишем на диск каждые 2 с: если Safari закроет страницу, потеряем не больше.
+async function flush() {
+  if (!buf.length) return;
+  const part = buf; buf = [];
+  try { await tx("readwrite", s => s.add({ run, text: part.join("\n") + "\n" })); writeError = false; }
+  catch (err) { buf = part.concat(buf); writeError = true; }
+}
+async function build() {
+  const parts = (await tx("readonly", s => s.getAll())).filter(c => c.run === run).map(c => c.text);
+  const name = "zaezd-" + new Date(run).toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".csv";
+  return new File([HEADER, ...parts], name, { type: "text/csv" });
+}
+
+async function keepAwake() {
+  try { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); }
+  catch (err) { lock = null; }
+}
+function say(text, bad) { $("hint").textContent = text; $("hint").className = bad ? "bad" : ""; }
+
+async function enable() {
+  if (!window.isSecureContext) return say("Страница открыта без HTTPS, Safari не даст датчики.", true);
+  if (!window.DeviceMotionEvent) return say("В этом браузере нет доступа к датчикам движения.", true);
+  // Оба запроса уходят до первого await: iOS принимает их только прямо из нажатия.
+  const ask = [window.DeviceMotionEvent, window.DeviceOrientationEvent]
+    .map(E => E && E.requestPermission ? E.requestPermission() : "granted");
+  try {
+    if ((await Promise.all(ask)).some(x => x !== "granted")) throw new Error("denied");
+  } catch (err) {
+    return say("Нет доступа к движению. Полностью закройте Safari, откройте страницу снова и нажмите «Разрешить».", true);
+  }
+  addEventListener("devicemotion", onMotion);
+  addEventListener("deviceorientation", onTurn);
+  navigator.geolocation.watchPosition(onFix, e => {
+    if (e.code === 1) $("warn").textContent = "Нет доступа к геопозиции. Разрешите её для Safari в настройках iPhone, включив точную геопозицию.";
+  }, { enableHighAccuracy: true, maximumAge: 0 });
+  await keepAwake();
+  state = "ready";
+  say("Проверьте, что гироскоп и GPS показывают числа, затем начните запись стоя на месте.");
+  $("act").textContent = "Начать запись";
+}
+async function begin() {
+  if (file && !saved && !confirm("Прошлая запись не сохранена в файл. Начать новую? Прошлая останется в памяти телефона.")) return;
+  run = Date.now(); startedAt = performance.now(); buf = []; file = null; saved = false; state = "rec";
+  row("e", now(), "start"); row("e", now(), "ua " + navigator.userAgent.replace(/,/g, " "));
+  $("share").hidden = $("drop").hidden = true;
+  $("act").textContent = "Остановить"; $("act").classList.add("stop");
+  if (!lock) await keepAwake();
+}
+async function end() {
+  row("e", now(), "stop"); state = "ready";
+  $("act").disabled = true;
+  await flush();
+  $("act").disabled = false; $("act").textContent = "Новая запись"; $("act").classList.remove("stop");
+  if (writeError) return say("Не хватило памяти телефона, конец записи не сохранён.", true);
+  await offer("Запись готова. Сохраните файл.");
+}
+async function offer(text) {
+  file = await build();
+  say(`${text} Размер ${(file.size / 1048576).toFixed(1)} МБ.`);
+  $("share").hidden = $("drop").hidden = false;
+}
+$("act").onclick = () => state === "idle" ? enable() : state === "ready" ? begin() : end();
+$("share").onclick = async () => {
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); saved = true; }
+    catch (err) { if (err.name !== "AbortError") say("Не удалось сохранить: " + err.message, true); }
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file); a.download = file.name; a.click(); saved = true;
+};
+$("drop").onclick = async () => {
+  if (!confirm("Удалить эту запись с телефона? Вернуть её будет нельзя.")) return;
+  const gone = run;
+  await tx("readwrite", s => {
+    const q = s.openCursor();
+    q.onsuccess = () => { const c = q.result; if (c) { if (c.value.run === gone) c.delete(); c.continue(); } };
+    return q;
+  });
+  file = null; $("share").hidden = $("drop").hidden = true;
+  await restore() || say("Запись удалена.");
+};
+async function restore() {
+  const runs = (await tx("readonly", s => s.getAll())).map(c => c.run);
+  if (!runs.length) return false;
+  run = Math.max(...runs);
+  await offer(`В телефоне есть запись от ${new Date(run).toLocaleString("ru")}.`);
+  return true;
+}
+
+document.addEventListener("visibilitychange", async () => {
+  row("e", now(), document.visibilityState);
+  if (document.visibilityState === "hidden") return flush();
+  if (state === "rec") $("warn").textContent = "Safari сворачивали: в записи есть пропуск.";
+  if (state !== "idle") await keepAwake();
+});
+setInterval(() => { if (state === "rec") flush(); }, 2000);
+setInterval(() => {
+  if (state === "idle") return;
+  const m = rate("m"), g = rate("g");
+  $("mhz").textContent = m ? m.toFixed(0) : "нет";
+  $("ghz").textContent = g ? g.toFixed(1).replace(".", ",") : "нет";
+  $("acc").textContent = lastFix ? `±${lastFix.accuracy.toFixed(0)} м` : "нет";
+  $("spd").textContent = lastFix && lastFix.speed !== null && lastFix.speed >= 0 ? `${(lastFix.speed * 3.6).toFixed(0)} км/ч` : "нет";
+  $("lock").textContent = lock ? "да" : "нет";
+  if (state !== "rec") return;
+  const s = Math.floor((performance.now() - startedAt) / 1000);
+  $("time").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  if (writeError) say("Не удаётся записать на телефон. Проверьте свободную память.", true);
+  else if (!m) say("Гироскоп молчит, запись неполная.", true);
+  else if (!g) say("Нет сигнала GPS, запись неполная.", true);
+  else if (s < 6) say("Стойте на месте.");
+  else say("Запись идёт, можно ехать.");
+}, 250);
+openDb().then(d => { db = d; return restore(); })
+  .catch(() => { $("act").disabled = true; say("Safari не даёт сохранять данные. Откройте страницу не в приватной вкладке.", true); });
+</script>
+</body>
+</html>
