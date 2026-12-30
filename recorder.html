@@ -40,16 +40,16 @@ dl { display:grid; grid-template-columns:1fr 1fr; margin:16px 0; gap:12px 20px; 
 dl div, #guide, #history button { border-top:1px solid var(--line); padding-top:10px; }
 dd { margin:2px 0 0; font-size:21px; font-weight:650; }
 #guide { text-align:left; padding-block:15px; }
-dialog { width:min(420px,92%); max-height:calc(100svh - 140px); border:0; border-radius:18px; padding:10px 20px; color:var(--ink);
-  margin:auto auto max(18px,env(safe-area-inset-bottom)); }
-dialog.above { margin:max(18px,env(safe-area-inset-top)) auto auto; }
-dialog::backdrop { background:transparent; }
-.spotlight { position:relative; z-index:1; outline:3px solid white; box-shadow:0 0 0 150vmax #101318aa; }
-#nav.spotlight { background:white; color:#171816; border-radius:8px; }
+dialog { width:min(420px,92%); max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  border:0; border-radius:18px; padding:12px 20px; margin:auto; color:var(--ink); }
+dialog[open] { display:flex; flex-direction:column; }
+dialog .pair { flex:none; }
+dialog [aria-live] { overflow:auto; }
+dialog::backdrop { background:#10131899; }
 dialog h2 { margin:0; font-size:21px; }
 dialog button { padding:8px; }
 #nextStep { background:var(--ink); color:white; border-radius:10px; padding-inline:16px; }
-body:has(dialog[open]) { overflow:hidden; padding-bottom:50svh; }
+body:has(dialog[open]) { overflow:hidden; }
 footer { margin-top:auto; padding-top:18px; text-align:center; }
 footer p { text-align:left; }
 #history button { text-align:left; width:100%; padding:16px 0; }
@@ -130,6 +130,8 @@ main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
 [data-camera=true] #act::before { content:""; width:30px; height:30px; border-radius:50%; background:#ff4038; }
 [data-camera=true] #act.stop::before { border-radius:5px; width:23px; height:23px; }
 @media (orientation:landscape) and (max-height:540px) {
+  dialog { width:min(620px,88%); padding-block:4px; }
+  #guideText { margin:2px 0; font-size:15px; }
   main:not([data-camera=true]):has(#mode:not([hidden])) {
     max-width:900px; display:grid; grid-template-columns:1.2fr 1fr; column-gap:18px; align-content:center;
   }
@@ -139,6 +141,8 @@ main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
   #guide { grid-area:3/2; }
   footer { grid-area:4/2/6; }
   #sensors { grid-row:5; }
+  main:has(#mode:not([hidden])):has(#sensors:not([hidden])) header { grid-area:1/2; padding-bottom:0; }
+  main:has(#mode:not([hidden])):has(#sensors:not([hidden])) #mode { margin-block:0; }
   main[data-camera=true] { padding-right:calc(124px + env(safe-area-inset-right)); }
   [data-camera=true] footer { position:absolute; right:max(14px,env(safe-area-inset-right)); top:50%; transform:translateY(-50%); }
   [data-camera=true] #act { flex-direction:column; width:108px; font-size:14px; gap:6px; padding:14px 0; border-radius:20px; }
@@ -235,7 +239,52 @@ let lastFix = null;
 
 const now = () => performance.timeOrigin + performance.now();
 const cell = v => v === null || v === undefined || Number.isNaN(v) ? "" : typeof v === "number" ? String(+v.toFixed(7)) : v;
-const row = (...v) => { if (state === "rec") buf.push(v.map(cell).join(",")); };
+const preparation = [];
+function row(...v) {
+  if (state === "rec") buf.push(v.map(cell).join(","));
+  else if (state === "ready" && !$("mode").hidden && !document.hidden && (v[0] === "m" || v[0] === "g")) {
+    preparation.push(v);
+    const cutoff = now() - 4000;
+    while (preparation[0]?.[1] < cutoff) preparation.shift();
+  }
+}
+
+// Screen raw samples here. phone.py still() checks smoothed data during analysis.
+function preparationIssue() {
+  const motion = preparation.filter(v => v[0] === "m");
+  const gps = preparation.filter(v => v[0] === "g" && Number.isFinite(v[6]) && v[6] >= 0);
+  if (!motion.length || now() - motion.at(-1)[1] > 500) return "Ждём гироскоп. Проверьте доступ к движению.";
+  if (!gps.length || now() - gps.at(-1)[1] > 1500) return "Ждём скорость GPS. Проверьте доступ к геопозиции.";
+  if (gps.some(v => v[6] >= 0.5)) return "Остановитесь на ровном месте.";
+  const start = motion[0][1], end = motion.at(-1)[1];
+  if (end - start < 2000 || motion.some((v,i) => i && v[1] - motion[i-1][1] > 500))
+    return "Стойте на месте. Нужно 2 секунды покоя.";
+  if (gps.length < 2 || gps[0][1] > start + 1000 || gps.at(-1)[1] < end - 1000 ||
+      gps.some((v,i) => i && (v[1] <= gps[i-1][1] || v[1] - gps[i-1][1] > 1500)))
+    return "Ждём устойчивый сигнал GPS. Не двигайтесь.";
+  function spread(first) {
+    let variance = 0;
+    for (let k = first; k < first + 3; k++) {
+      if (motion.some(v => !Number.isFinite(v[k]))) return Infinity;
+      const mean = motion.reduce((sum,v) => sum + v[k], 0) / motion.length;
+      variance += motion.reduce((sum,v) => sum + (v[k] - mean) ** 2, 0) / motion.length;
+    }
+    return Math.sqrt(variance);
+  }
+  if (spread(2) >= 0.3 || spread(8) >= 1) return "Телефон двигается. Проверьте крепление.";
+  return "";
+}
+
+function showPreparation() {
+  const issue = preparationIssue();
+  const title = issue ? "Проверка датчиков" : "Можно записывать";
+  if ($("title").textContent !== title) {
+    $("title").textContent = title;
+    $("act").textContent = issue ? "Начать без проверки" : "Начать запись";
+  }
+  const text = issue || "Данные покоя получены. Начните запись до движения.";
+  if ($("hint").textContent !== text) say(text);
+}
 const tick = k => { const t = performance.now(); seen[k].push(t); while (seen[k][0] < t - 5000) seen[k].shift(); };
 function rate(k) {
   const s = seen[k], t = performance.now();
@@ -324,43 +373,27 @@ async function enable() {
 }
 const guide = $("instructions");
 const steps = [
-  ["mode", "Выберите режим", "Датчики работают в обоих режимах. Видео пишется без звука."],
-  ["act", "Перед стартом", "Закрепите телефон и разрешите доступ к датчикам и GPS. Начните запись на ровном месте. Первые пять секунд стойте на месте."],
-  ["act", "Во время заезда", "Оставьте Safari открытым и экран включённым. До и после заноса проедьте прямо 2–3 секунды. Остановите машину и нажмите «Остановить»."],
-  ["nav", "Итоги заезда", "Здесь хранятся записи и видео. В примере можно посмотреть график скорости без записи заезда."]
+  ["Закрепите телефон", "Остановитесь на ровном месте. Закрепите телефон так, чтобы он не качался. Для съёмки выберите «Видео» и проверьте кадр. В режиме «Заезд» камера выключена."],
+  ["Зачем стоять на месте?", "Нажмите «Включить датчики». Разрешите доступ к движению и геопозиции. Нужны две секунды покоя, чтобы определить наклон телефона и узнать, что показывает гироскоп без движения."],
+  ["Когда начинать запись", "Дождитесь надписи «Можно записывать». Нажмите «Начать запись» до движения. Если GPS не передаёт скорость, запись можно начать без проверки, но разбор заноса может не получиться."],
+  ["Как закончить заезд", "Оставьте страницу открытой. После полной остановки нажмите «Остановить». В истории можно посмотреть скорость, отправить запись и сохранить видео."]
 ];
-let step = 0, originY = 0, swipe = null;
+let step = 0, swipe = null;
 function showStep(index) {
-  $(steps[step][0]).classList.remove("spotlight");
   step = index;
-  const [id, title, text] = steps[step];
-  const above = id === "act";
-  guide.className = above ? "above" : "";
   $("progress").textContent = (step + 1) + " / " + steps.length;
-  $("guideTitle").textContent = title;
-  $("guideText").textContent = text;
+  [$("guideTitle").textContent, $("guideText").textContent] = steps[step];
   $("backStep").disabled = !step;
   $("nextStep").textContent = step === steps.length - 1 ? "Пример заезда" : "Далее";
-  $(id).classList.add("spotlight");
-  const target = $(id).getBoundingClientRect(), card = guide.getBoundingClientRect();
-  const top = above ? card.bottom + 12 : 12;
-  const bottom = above ? innerHeight - 12 : card.top - 12;
-  if (target.top < top) window.scrollBy(0, target.top - top);
-  else if (target.bottom > bottom) window.scrollBy(0, target.bottom - bottom);
-  guide.scrollTop = 0;
+  $("guideText").parentElement.scrollTop = 0;
 }
 function openGuide() {
   if (source.srcObject || $("guide").hidden || $("guide").disabled || guide.open) return;
-  originY = window.scrollY;
-  guide.showModal();
   showStep(0);
+  guide.showModal();
 }
 $("guide").onclick = openGuide;
 $("dismiss").onclick = () => guide.close();
-guide.onclose = () => {
-  $(steps[step][0]).classList.remove("spotlight");
-  if (!$("guide").hidden) window.scrollTo(0, originY);
-};
 $("backStep").onclick = () => showStep(step-1);
 $("nextStep").onclick = () => {
   if (step < steps.length-1) return showStep(step+1);
@@ -542,17 +575,20 @@ function stopVideo() {
 }
 
 async function begin() {
+  const issue = preparationIssue();
+  if (issue && !confirm(issue + " Без проверки разбор заноса может не получиться. Начать запись?")) return;
   videoIssue = "";
   if (source.srcObject && !startVideo()) return;
   run = Date.now(); startedAt = performance.now(); buf = []; file = null; state = "rec";
   row("e", now(), "start"); row("e", now(), "ua " + navigator.userAgent.replace(/,/g, " "));
-  screen("rec", recorder ? "Видео и датчики" : "Идёт запись", "Калибровка");
+  if (!issue) for (const sample of preparation) row(...sample);
+  screen("rec", recorder ? "Видео и датчики" : "Идёт запись", "Замер");
   $("time").textContent = "0:00";
   if (recorder) {
     drawFrame();
     drawing = setInterval(drawFrame, 1000/24);
   }
-  say("Стойте на месте 5 секунд.");
+  say("Не сворачивайте страницу до остановки.");
   if (!lock) await keepAwake();
 }
 async function end() {
@@ -650,6 +686,7 @@ async function restore() {
 }
 
 function screen(view, phase, title, stored = false) {
+  preparation.length = 0;
   const home = view === "home", rec = view === "rec", result = view === "result";
   if (!home && !rec) closeCamera();
   if (playbackURL) {
@@ -671,11 +708,12 @@ function screen(view, phase, title, stored = false) {
   const libraryLink = home || stored;
   $("nav").textContent = libraryLink ? "История" + (runs.length ? " · " + runs.length : " ↗") : "К старту ↗";
   $("nav").onclick = libraryLink ? showHistory : homeScreen;
-  $("guide").hidden = $("mode").hidden = !home;
+  $("mode").hidden = !home;
+  $("guide").hidden = !home || state === "ready";
   $("library").hidden = $("history").hidden = view !== "history";
   $("saved").hidden = !stored;
-  $("recent").hidden = !home || !runs.length;
-  if (home && runs.length) {
+  $("recent").hidden = !home || state === "ready" || !runs.length;
+  if (!$("recent").hidden) {
     $("recent").textContent = "Последний заезд · " + stamp(runs[0].id) + " ↗";
     $("recent").onclick = () => openRun(runs[0]);
   }
@@ -693,9 +731,9 @@ function screen(view, phase, title, stored = false) {
 
 function homeScreen() {
   file = null;
-  screen("home", "Подготовка", state === "ready" ? "Калибровка" : "Перед заездом");
-  say(state === "ready" ? "Дождитесь GPS и гироскопа. После старта стойте 5 секунд на ровном месте. Не двигайте телефон." :
-    "Жёстко закрепите телефон. Для калибровки начните запись на ровном месте и не двигайтесь 5 секунд.");
+  screen("home", "Подготовка", "Перед заездом");
+  if (state === "ready") showPreparation();
+  else say("Закрепите телефон на ровной стоянке. Включите датчики и дождитесь проверки до начала движения.");
 }
 
 let recentOnly = false;
@@ -776,6 +814,7 @@ function showExample() {
 document.addEventListener("visibilitychange", async () => {
   row("e", now(), document.visibilityState);
   if (document.visibilityState === "hidden") {
+    preparation.length = 0;
     if (source.srcObject) interruptCamera();
     return flush();
   }
@@ -791,12 +830,11 @@ setInterval(() => {
   $("acc").textContent = g && lastFix ? `±${lastFix.accuracy.toFixed(0)} м` : "нет";
   $("spd").textContent = g && lastFix && lastFix.speed !== null && lastFix.speed >= 0 ? `${(lastFix.speed * 3.6).toFixed(0)} км/ч` : "··· км/ч";
   $("lock").textContent = lock ? "да" : "нет";
+  if (state === "ready" && !$("mode").hidden) return showPreparation();
   if (state !== "rec") return;
   const s = Math.floor((performance.now() - startedAt) / 1000);
-  $("title").textContent = s < 5 ? "Калибровка" : "Замер";
   $("time").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   if (writeError) say("Не удаётся записать на телефон. Проверьте свободную память.", true);
-  else if (s < 5) say(`Стойте на месте ещё ${5-s} с.`);
   else if (!m) say("Гироскоп молчит, запись неполная.", true);
   else if (!g) say("Нет сигнала GPS, запись неполная.", true);
   else say("Не сворачивайте страницу до остановки.");
