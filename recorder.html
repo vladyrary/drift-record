@@ -6,22 +6,25 @@
 <meta name="robots" content="noindex">
 <title>Drift Telemetry</title>
 <style>
-:root { --ink:#14181e; --muted:#586170; --line:#dce1ea; --blue:#234dd4; --bad:#b8261a; }
+:root { --paper:#faf5eb; --ink:#232523; --muted:#565550; --line:#d6cdbd; --accent:#b93713; --bad:#a11416; }
 * { box-sizing:border-box; }
-body { margin:0; color:var(--ink); background:#eff2f7; font:16px/1.4 -apple-system,system-ui,sans-serif; }
-@media (max-width:500px) { body { background:white; } }
+body { margin:0; color:var(--ink); background:#e5ded2; font:16px/1.4 Arial,sans-serif; }
+@media (max-width:500px) { body { background:var(--paper); } }
 body:has([data-camera=true]) { background:#101318; overflow:hidden; }
-main { background:white; max-width:500px; min-height:100vh; min-height:100dvh; margin:auto; display:flex; flex-direction:column;
-  padding:calc(8px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left)); }
+main { background:var(--paper); max-width:500px; min-height:100vh; min-height:100dvh; margin:auto; display:flex; flex-direction:column;
+  --gutter:max(clamp(16px,5.8vw,22px),env(safe-area-inset-left),env(safe-area-inset-right));
+  padding:calc(8px + env(safe-area-inset-top)) var(--gutter) calc(12px + env(safe-area-inset-bottom)); }
 header, .pair, #history button { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 header { border-bottom:1px solid var(--line); padding-bottom:8px; }
-strong { display:flex; align-items:center; gap:7px; font-size:19px; font-weight:750; letter-spacing:-.7px; }
-strong svg { width:32px; color:var(--blue); }
-#nav, #dismiss, #example { color:var(--blue); }
+strong { display:flex; align-items:center; gap:7px; font-size:18px; font-style:italic; font-weight:700; letter-spacing:-.7px; }
+strong svg { width:21px; color:var(--accent); }
+#nav { font-size:15px; font-weight:400; }
+#dismiss, #example { color:var(--accent); }
 #hint { color:var(--muted); line-height:1.45; }
-#phase { color:var(--blue); }
+#phase { color:var(--accent); }
 main:has(#mode:not([hidden])) #phase { display:none; }
-h1 { margin:10px 0; font-size:clamp(30px,8.5vw,40px); line-height:1.04; letter-spacing:-.05em; }
+h1 { margin:10px 0; font:bold clamp(28px,8vw,36px)/1.04 "Arial Narrow","Liberation Sans Narrow",Arial,sans-serif; letter-spacing:-.035em; text-transform:uppercase; }
+main:has(#road:not([hidden])) h1 { font-size:clamp(32px,10.6vw,46px); }
 p { margin:8px 0; }
 small, .note, dt { color:var(--muted); font-size:14px; }
 small { display:block; font-weight:500; }
@@ -32,29 +35,28 @@ small { display:block; font-weight:500; }
 #time, dd, #history { font-variant-numeric:tabular-nums; }
 button { cursor:pointer; touch-action:manipulation; font-family:inherit; font-weight:600; }
 button { min-height:44px; font-size:16px; border:0; background:none; color:inherit; padding:8px 0; }
-button.main, footer .action { width:100%; min-height:66px; padding:14px; font-size:18px; border-radius:10px; }
-button.main { color:white; }
+button.main, footer .action { width:100%; min-height:58px; padding:14px; font-size:17px; border-radius:0; }
+button.main { color:white; background:var(--accent); }
 footer .action { margin-top:10px; border:1.5px solid currentColor; }
 footer .action:active { background:#eee; }
-button.main { background:var(--blue); }
 button.main:active { filter:brightness(.85); }
 button.stop { background:var(--bad); }
 button.stop::before { content:""; display:inline-block; background:white; width:13px; height:13px; margin-right:10px; }
 button:disabled { opacity:.5; }
 dl { display:grid; grid-template-columns:1fr 1fr; margin:16px 0; gap:12px 20px; }
-dl div, #guide, #history button { border-top:1px solid var(--line); padding-top:10px; }
+dl div, #history button { border-top:1px solid var(--line); padding-top:10px; }
 dd { margin:2px 0 0; font-size:21px; font-weight:650; }
-#guide { display:flex; align-items:center; gap:10px; text-align:left; padding-block:15px; color:var(--blue); }
+#guide { display:flex; align-items:center; gap:10px; text-align:left; padding-block:15px; font-size:15px; }
 #guide::before { content:"?"; width:18px; line-height:18px; border:1.5px solid; border-radius:50%; text-align:center; font-size:14px; }
 #guide::after, #recent::after { content:""; width:7px; height:7px; border:solid currentColor; border-width:1.5px 1.5px 0 0; transform:rotate(45deg); margin:0 4px 0 auto; }
 #recent { display:flex; align-items:center; }
 #guideList { overflow:auto; margin:10px 0; padding:0 0 0 24px; }
-#guideList li::marker { color:var(--blue); font-weight:bold; }
+#guideList li::marker { color:var(--accent); font-weight:bold; }
 #guideList p { color:var(--muted); margin:4px 0 16px; }
 #example { border-top:1px solid var(--line); flex:none; }
-#trace { stroke:var(--blue); }
+#trace { stroke:var(--accent); }
 dialog { width:min(420px,92%); max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
-  border:0; border-radius:18px; padding:12px 20px; margin:auto; color:var(--ink); }
+  border:0; background:var(--paper); padding:12px 20px; margin:auto; color:var(--ink); }
 dialog[open] { display:flex; flex-direction:column; }
 dialog .pair { flex:none; }
 dialog::backdrop { background:#10131899; }
@@ -63,18 +65,28 @@ dialog button { padding:8px; }
 body:has(dialog[open]) { overflow:hidden; }
 footer { margin-top:auto; padding-top:18px; text-align:center; }
 footer p { text-align:left; }
+#privacy { font-size:13px; margin-bottom:16px; }
 #history button { text-align:left; width:100%; padding:16px 0; }
 #history span:last-child { white-space:nowrap; }
-#period, #mode { display:flex; background:#eff2f7; padding:4px; border-radius:12px; color:#171816; }
-#mode { width:100%; margin:18px auto; }
-#period button, #mode button { flex:1; border-radius:9px; }
-#period [aria-pressed=true], #mode [aria-pressed=true] { color:var(--ink); background:white; box-shadow:0 1px 4px #18285026; }
+#period, #mode { display:flex; border:1px solid currentColor; }
+#mode { width:100%; margin:12px auto 4px; }
+#period button, #mode button { flex:1; font-size:15px; border-radius:0; }
+#period [aria-pressed=true], #mode [aria-pressed=true] { color:var(--paper); background:var(--ink); }
 #saved { font-weight:600; }
 #recent { width:100%; text-align:left; border-top:1px solid var(--line); padding-block:14px; }
 svg { display:block; width:100%; }
-#road { margin:auto 0; max-height:172px; }
-#chart { background:repeating-linear-gradient(#dedfd9 0 1px, transparent 1px 33.33%); margin-top:12px; }
-@media (max-height:800px) { #road { height:104px; } #phase { margin-top:14px; } }
+#road { margin:0 calc(-1 * var(--gutter)) 16px; }
+#road svg { max-height:calc(100dvh - 465px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+main:has(#recent:not([hidden])) #road svg { max-height:calc(100dvh - 520px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+@media (min-height:626px) {
+  main:has(#road:not([hidden])) header {
+    margin:calc(-8px - env(safe-area-inset-top)) calc(-1 * var(--gutter)) 0;
+    padding:calc(10px + env(safe-area-inset-top)) var(--gutter) 10px;
+    background:#f3e5c9; border:0;
+  }
+}
+#chart { background:repeating-linear-gradient(var(--line) 0 1px, transparent 1px 33.33%); margin-top:12px; }
+@media (max-height:800px) { #phase { margin-top:14px; } }
 @media (max-height:625px), (orientation:landscape) and (max-height:540px) { #road { display:none !important; } main { padding-block:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom)); } footer { padding-top:4px; } }
 @media (max-height:900px) {
   #phase { margin-top:10px; }
@@ -84,7 +96,8 @@ svg { display:block; width:100%; }
   #sensors div:last-child { grid-column:1/-1; display:flex; align-items:baseline; gap:8px; }
   #guide, #recent { padding-block:8px; }
   footer { padding-top:4px; }
-  #mode { margin:4px auto; }
+  #mode { margin:12px auto 4px; }
+  #sensors:not([hidden]) ~ footer #privacy { margin-block:4px; }
 }
 @media (max-height:740px) {
   #phase { font-size:11px; }
@@ -166,27 +179,37 @@ main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
 <video id="source" playsinline muted hidden></video>
 <div id="finder" hidden></div>
 <div id="tally" hidden><button id="vhs" hidden aria-pressed="false" aria-label="Эффект VHS" data-label="VHS effect">VHS</button></div>
-<header><strong><svg viewBox="0 0 36 28" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8 2h15C41 2 36 26 17 26H1l4-13h8l-2 6h7c8 0 11-10 3-10H6Z"/></svg>Drift Telemetry</strong><button id="nav"></button></header>
+<header><strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h20M6 12h13M10 17h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Drift Telemetry</strong><button id="nav"></button></header>
 <div id="phase"></div>
-<svg id="road" viewBox="0 0 360 142" aria-hidden="true">
-  <g fill="none" stroke="#2854e8">
-    <path d="M-5 128Q75 67 196 80M-5 135Q75 72 196 84M-5 79Q91 47 223 73M-5 83Q91 51 223 76" stroke-width="2"/>
-    <path d="M-5 108Q66 60 196 81" stroke-dasharray="6 6"/>
-  </g>
-  <g transform="translate(344 3) scale(-1 1) rotate(6 125 70)" stroke="#14181e" stroke-linejoin="round">
-    <path fill="#14181e" d="M16 91L8 73l11-20 62-5 41-21q32-6 69 1l41 23 13 14 2 23-19 6-188 5Z"/>
-    <path fill="white" stroke-width="2" d="M9 73l12-20 61-5 40-21q32-6 69 1l41 23 13 14-1 19-16 3C227 52 185 50 182 91l-99 4C82 56 40 56 37 94L9 91Z"/>
-    <path fill="#14181e" d="M89 49l36-19 28-1-8 20Zm61 0 7-20 26 2 22 17Zm41-17 35 19-15-2Z"/>
-    <path fill="none" d="M12 69l158-12 72 5M91 52l-3 27 5 9 59-3 14-28M142 62h11M21 57l36-3-18 6-23 3M5 92l31 3m46-4 101-5"/>
-    <path fill="#14181e" d="M9 78h22l-5 8H8Zm191-35h47v4h-47Zm22 3h4v11h-4Z"/>
-    <path fill="#2854e8" stroke="none" d="M96 70l42-3-10 13-34 2zm46-3 9-1-10 13h-8z"/>
-    <g id="wheel" transform="translate(60 91)">
-      <circle r="20" fill="#14181e"/><circle r="13" fill="white"/><circle r="9" fill="#14181e"/>
-      <path stroke="white" stroke-width="2" d="M0-12V12M-11-6 11 6M-11 6 11-6"/>
-    </g>
-    <use href="#wheel" x="145" y="-4"/>
-  </g>
-</svg>
+<div id="road" aria-hidden="true">
+  <svg viewBox="0 64 360 200" preserveAspectRatio="xMidYMin slice">
+  <rect width="360" height="264" fill="#f3e5c9"/>
+  <circle cx="238" cy="138" r="68" fill="#f15a28"/>
+  <path fill="#d49764" d="M0 120L61 93 118 130 138 117 210 157 296 102 310 109 360 79V264H0"/>
+  <path fill="#976144" d="M0 100l49 29 20-7 73 42 46-19 34 15 74-31 16 6 48-22v151H0"/>
+  <path fill="#363831" d="M0 122l100 36 57 16 73-3 130-32v125H0"/>
+  <path fill="#f2bc77" d="M-50 264Q10 211 190 201T170 170Q359 182 239 203T208 264"/>
+  <path fill="#222522" d="M-27 264Q23 214 197 202T178 171Q347 183 228 202T185 264"/>
+  <path fill="#faf2db" d="M66 264Q94 223 215 204 100 225 91 264"/>
+  <path fill="#242622" transform="translate(-18 123) scale(1)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(-6 126.4) scale(0.95)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(6 129.8) scale(0.91)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(18 133.2) scale(0.86)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(30 136.6) scale(0.82)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(42 140) scale(0.78)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(54 143.4) scale(0.73)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(66 146.8) scale(0.69)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(78 150.2) scale(0.64)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(90 153.6) scale(0.59)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(102 157) scale(0.55)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(114 160.4) scale(0.51)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(126 163.8) scale(0.46)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(138 167.2) scale(0.42)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(150 170.6) scale(0.37)" d="M0 26L12-25 23 26Z"/>
+  <path fill="#242622" transform="translate(162 174) scale(0.33)" d="M0 26L12-25 23 26Z"/>
+  <path d="M260 264Q280 228 360 211M280 264Q305 234 360 225" fill="none" stroke="#e95c2d" stroke-width="4"/>
+  </svg>
+</div>
 <h1 id="title"></h1>
 <div id="time" hidden>0:00</div>
 <p id="hint" role="status"></p>
@@ -709,7 +732,7 @@ function screen(view, phase, title, stored = false) {
   $("cameraNote").hidden = !home || !source.srcObject;
   $("phase").textContent = phase;
   $("title").textContent = title;
-  $("road").style.display = home && state !== "ready" ? "block" : "none";
+  $("road").hidden = !home || state === "ready";
   $("time").hidden = !rec;
   $("nav").disabled = rec;
   $("nav").hidden = rec;
