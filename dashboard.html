@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Drift Telemetry</title>
+<style>
+:root { color-scheme:dark; --ink:#f7f9fa; --muted:#b1bfcc; --line:#343c43; --blue:#c1fa48; --bad:#ff8177; }
+* { box-sizing:border-box; }
+body { margin:0; color:var(--ink); background:#090c0e; font:16px/1.4 -apple-system,system-ui,sans-serif; }
+main, dialog { background:#101416; }
+body:has([data-camera=true]) { background:#101318; overflow:hidden; }
+main { max-width:500px; min-height:100vh; min-height:100dvh; margin:auto; display:flex; flex-direction:column;
+  padding:calc(8px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left)); }
+header, .pair, #history button { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+header { padding:6px 0 8px; }
+#nav { color:var(--ink); font-weight:500; }
+strong { display:flex; align-items:center; gap:7px; font-size:19px; font-weight:750; letter-spacing:-.7px; }
+strong svg { width:24px; color:var(--blue); }
+#dismiss, #example { color:var(--blue); }
+#hint { color:var(--muted); line-height:1.45; }
+#phase { color:var(--blue); }
+main:has(#mode:not([hidden])) #phase { display:none; }
+h1 { margin:10px 0; font-size:clamp(30px,8.5vw,40px); line-height:1.04; letter-spacing:-.05em; }
+p { margin:8px 0; }
+small, .note, dt { color:var(--muted); font-size:14px; }
+small { display:block; font-weight:500; }
+#phase { margin-top:24px; font:bold 13px monospace; letter-spacing:.09em; text-transform:uppercase; }
+#hint.bad, #warn, #drop { color:var(--bad); }
+#warn:empty, #hint:empty, [hidden] { display:none !important; }
+#time { font-size:clamp(56px,17vw,86px); font-weight:750; line-height:1.15; letter-spacing:-.06em; }
+#time, dd, #history { font-variant-numeric:tabular-nums; }
+button { cursor:pointer; touch-action:manipulation; font-family:inherit; font-weight:600; }
+button { min-height:44px; font-size:16px; border:0; background:none; color:inherit; padding:8px 0; }
+button.main, footer .action { width:100%; min-height:66px; padding:14px; font-size:18px; border-radius:10px; }
+button.main { color:#101416; border-radius:6px; }
+footer .action { margin-top:10px; border:1.5px solid currentColor; }
+footer .action:active { background:var(--line); }
+button.main { background:var(--blue); }
+button.main:active { filter:brightness(.85); }
+button.stop { background:#bb3027; color:white; }
+button.stop::before { content:""; display:inline-block; background:white; width:13px; height:13px; margin-right:10px; }
+button:disabled { opacity:.5; }
+dl { display:grid; grid-template-columns:1fr 1fr; margin:16px 0; gap:12px 20px; }
+dl div, #guide, #history button { border-top:1px solid var(--line); padding-top:10px; }
+dd { margin:2px 0 0; font-size:21px; font-weight:650; }
+#guide { display:flex; align-items:center; gap:10px; text-align:left; padding-block:15px; color:var(--blue); }
+#guide::before { content:"?"; width:18px; line-height:18px; border:1.5px solid; border-radius:50%; text-align:center; font-size:14px; }
+#guide::after, #recent::after { content:""; width:7px; height:7px; border:solid currentColor; border-width:1.5px 1.5px 0 0; transform:rotate(45deg); margin:0 4px 0 auto; }
+#recent { display:flex; align-items:center; }
+#guideList { overflow:auto; margin:10px 0; padding:0 0 0 24px; }
+#guideList li::marker { color:var(--blue); font-weight:bold; }
+#guideList p { color:var(--muted); margin:4px 0 16px; }
+#example { border-top:1px solid var(--line); flex:none; }
+#trace { stroke:var(--blue); }
+#timeline { position:relative; }
+#seek { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0;
+  appearance:none; -webkit-appearance:none; background:transparent; cursor:pointer; }
+#seek::-webkit-slider-thumb { -webkit-appearance:none; width:4px; height:100%; background:var(--ink); }
+#seek::-webkit-slider-runnable-track { height:100%; }
+#seek::-moz-range-thumb { width:4px; height:100%; border:0; border-radius:0; background:var(--ink); }
+dialog { width:min(420px,92%); max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  border:0; border-radius:18px; padding:12px 20px; margin:auto; color:var(--ink); }
+dialog[open] { display:flex; flex-direction:column; }
+dialog .pair { flex:none; }
+dialog::backdrop { background:#10131899; }
+dialog h2 { margin:0; font-size:18px; }
+dialog button { padding:8px; }
+#importRun { overflow:auto; gap:12px; }
+#importRun input { display:block; width:100%; margin-top:6px; font:inherit; }
+#importError { color:var(--bad); }
+#loadRun { width:100%; color:var(--blue); }
+body:has(dialog[open]) { overflow:hidden; }
+footer { margin-top:auto; padding-top:18px; text-align:center; }
+footer p { text-align:left; }
+#history button { text-align:left; width:100%; padding:16px 0; }
+#history span:last-child { white-space:nowrap; }
+#period, #mode { display:flex; background:#24292e; padding:4px; border-radius:6px; }
+#mode { width:100%; margin:18px auto; }
+#period button, #mode button { flex:1; border-radius:4px; }
+#period [aria-pressed=true], #mode [aria-pressed=true] { background:#40474d; }
+#saved { font-weight:600; }
+#recent { width:100%; text-align:left; border-top:1px solid var(--line); padding-block:14px; }
+svg { display:block; width:100%; }
+#road { margin:8px auto; height:clamp(128px,26dvh,240px); color:var(--blue); }
+#chart { background:repeating-linear-gradient(var(--line) 0 1px, transparent 1px 33.33%); margin-top:12px; }
+@media (max-height:800px) { #road { height:clamp(100px,calc(100dvh - 510px),200px); } #phase { margin-top:14px; } }
+@media (max-height:625px), (orientation:landscape) and (max-height:540px) { #road { display:none !important; } main { padding-block:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom)); } footer { padding-top:4px; } }
+@media (max-height:900px) {
+  #phase { margin-top:10px; }
+  h1 { margin:6px 0; }
+  #sensors { margin:6px 0; gap:6px 12px; }
+  #sensors div { padding-top:4px; }
+  #sensors div:last-child { grid-column:1/-1; display:flex; align-items:baseline; gap:8px; }
+  #guide, #recent { padding-block:8px; }
+  footer { padding-top:4px; }
+  #mode { margin:4px auto; }
+}
+@media (max-height:740px) {
+  #phase { font-size:11px; }
+  #hint, #privacy { font-size:14px; margin:4px 0; }
+  button.main { min-height:54px; }
+}
+@media (max-height:640px) {
+  #recent { font-size:14px; }
+  h1 { font-size:26px; }
+  header { padding-bottom:0; }
+  #sensors div { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; }
+  #sensors dd { font-size:16px; }
+  #sensors { grid-template-columns:auto auto; gap:3px 8px; }
+  #privacy { line-height:1.2; }
+}
+#playback { display:block; width:100%; max-height:36svh; object-fit:contain; background:#101318; margin:10px auto; }
+main[data-camera=true] {
+  position:fixed; inset:0; max-width:none; height:100dvh; min-height:0; isolation:isolate;
+  background:#101318; color:white; --muted:white; --bad:#ffb7ab; text-shadow:0 1px 4px #000;
+}
+#source, #finder { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2; }
+#finder { z-index:-1; pointer-events:none; background:linear-gradient(#05080ded,transparent 34%,transparent 48%,#05080df5); }
+#finder::after { content:""; position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%);
+  width:24px; height:24px; background:linear-gradient(white,white) center/100% 1px no-repeat,
+  linear-gradient(white,white) center/1px 100% no-repeat; filter:drop-shadow(0 1px 2px black); }
+[data-camera=true] :is(header,#phase,h1,#road,#guide,#recent,#privacy) { display:none !important; }
+#tally { display:flex; align-items:center; gap:12px; min-height:44px; font:bold 18px monospace; }
+#tally::before { content:"STBY"; letter-spacing:.08em; }
+main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
+#tally::after { content:"Drift Telemetry"; margin-left:auto; font:600 13px system-ui; }
+[data-camera=true] #time { position:absolute; top:calc(16px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); font:bold 22px monospace; letter-spacing:0; }
+#vhs { padding:0 14px; font:bold 16px monospace; color:white; background:#10131880; border:1px solid #fff9; border-radius:10px; }
+#vhs[aria-pressed=true] { background:#fff6da; color:#12121e; text-shadow:1px 0 #f04479,-1px 0 #00b6cf; }
+.vhs #source { filter:saturate(.76) contrast(1.08); }
+.vhs #finder::before { content:""; position:absolute; inset:0;
+  background:repeating-linear-gradient(transparent 0 3px,#0003 3px 4px),linear-gradient(#ffc3671f,#1036433b); }
+.vhs :is(#tally,#time,#sensors) { color:#fff6da; text-shadow:1.5px 0 #f04479,-1.5px 0 #00b6cf,0 2px 4px black; }
+[data-camera=true] :is(#hint,#warn,#cameraNote) { align-self:center; font-size:14px; line-height:1.3;
+  margin:4px 0; padding:5px 9px; background:#080d1399; border-radius:8px; max-width:440px; }
+[data-camera=true] #sensors { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; margin:6px 0; font:bold 15px monospace; }
+[data-camera=true] #sensors div { display:flex; align-items:baseline; gap:4px; border:0; padding:0; }
+[data-camera=true] #sensors div:is(:nth-child(3),:last-child), [data-camera=true] #sensors div:nth-child(4) dt { display:none; }
+[data-camera=true] #sensors div:nth-child(4) { grid-area:1/2/3/3; justify-self:end; align-self:center; }
+[data-camera=true] #sensors dd { font-size:16px; }
+[data-camera=true] #spd { font-size:clamp(18px,5vw,26px); }
+[data-camera=true] #mode { order:2; background:#10131899; color:white; }
+[data-camera=true] #mode [aria-pressed=true] { color:#101318; background:white; }
+[data-camera=true] #cameraNote { order:1; margin-top:auto; text-align:center; }
+[data-camera=true] footer { order:3; margin-top:0; padding-top:6px; }
+[data-camera=true]:has(.stop) footer { margin-top:auto; }
+[data-camera=true] #act { display:inline-flex; align-items:center; justify-content:center; gap:12px; width:auto;
+  min-height:58px; border-radius:40px; border:2px solid white; padding:8px 20px; color:white; background:#080d1399; font-size:18px; }
+[data-camera=true] #act::after { display:none; }
+[data-camera=true] #act::before { content:""; width:30px; height:30px; border-radius:50%; background:#ff4038; }
+[data-camera=true] #act.stop::before { border-radius:5px; width:23px; height:23px; }
+@media (orientation:landscape) and (max-height:540px) {
+  dialog { width:min(620px,88%); padding-block:4px; }
+  main:not([data-camera=true]):has(#mode:not([hidden])) {
+    max-width:900px; display:grid; grid-template-columns:1.2fr 1fr; column-gap:18px; align-content:center;
+  }
+  header { grid-column:1/-1; }
+  #title, #hint, #warn, #sensors { grid-column:1; }
+  #mode { grid-area:2/2; }
+  #guide { grid-area:3/2; }
+  footer { grid-area:4/2/6; }
+  #sensors { grid-row:5; }
+  #recent { grid-area:4/1; }
+  main:has(#mode:not([hidden])):has(#sensors:not([hidden])) #mode { margin-block:0; }
+  main[data-camera=true] { padding-right:calc(124px + env(safe-area-inset-right)); }
+  [data-camera=true] footer { position:absolute; right:max(14px,env(safe-area-inset-right)); top:50%; transform:translateY(-50%); }
+  [data-camera=true] #act { flex-direction:column; width:108px; font-size:14px; gap:6px; padding:14px 0; border-radius:20px; }
+  [data-camera=true] #mode { margin:0; }
+  [data-camera=true] #cameraNote { align-self:flex-start; }
+}
+</style>
+</head>
+<body>
+<main id="app">
+<video id="source" playsinline muted hidden></video>
+<div id="finder" hidden></div>
+<div id="tally" hidden><button id="vhs" hidden aria-pressed="false" aria-label="Эффект VHS" data-label="VHS effect">VHS</button></div>
+<header><strong><svg viewBox="0 0 24 16" aria-hidden="true"><path stroke="currentColor" stroke-width="2" d="M1 15 10 1M7 15 16 1M13 15 22 1"/></svg>Drift Telemetry</strong><button id="nav"></button></header>
+<div id="phase"></div>
+<svg id="road" viewBox="0 0 320 214" aria-hidden="true" font-family="monospace" text-anchor="middle" fill="var(--muted)">
+  <g transform="translate(160 155)" stroke="#596875" stroke-width="2">
+    <path d="M-134 44A141 141 0 1 1 134 44" fill="none" stroke-width="9" pathLength="80.25" stroke-dasharray=".25 .75"/>
+    <g transform="rotate(-108)" stroke="currentColor"><path d="M0 -146V-123"/><text y="4" transform="translate(0 -105) rotate(108)" stroke="none">0</text></g>
+    <g transform="rotate(-81)"><path d="M0 -146V-123"/><text y="4" transform="translate(0 -105) rotate(81)" stroke="none">20</text></g>
+    <g transform="rotate(-54)"><path d="M0 -146V-123"/><text y="4" transform="translate(0 -105) rotate(54)" stroke="none">40</text></g>
+    <g transform="rotate(-27)"><path d="M0 -146V-123"/><text y="4" transform="translate(0 -105) rotate(27)" stroke="none">60</text></g>
+    <g transform="rotate(0)"><path d="M0 -146V-123"/><text y="4" transform="translate(0 -105) rotate(0)" stroke="none">80</text></g>
+    <g transform="rotate(27)"><path d="M0 -146V-123"/><text y="4" transform="translate(0 -105) rotate(-27)" stroke="none">100</text></g>
+    <g transform="rotate(54)"><path d="M0 -146V-123"/><text y="4" transform="translate(0 -105) rotate(-54)" stroke="none">120</text></g>
+    <g transform="rotate(81)"><path d="M0 -146V-123"/><text y="4" transform="translate(0 -105) rotate(-81)" stroke="none">140</text></g>
+    <g transform="rotate(108)" stroke="currentColor"><path d="M0 -146V-123"/><text y="4" transform="translate(0 -105) rotate(-108)" stroke="none">160</text></g>
+  </g>
+  <text x="160" y="130" font-size="54" font-weight="bold" fill="var(--ink)">– –</text>
+  <text x="160" y="157" font-size="15" data-en="km/h">км/ч</text>
+  <text x="160" y="197" fill="currentColor" data-en="GPS OFF">GPS ВЫКЛ.</text>
+</svg>
+<h1 id="title"></h1>
+<div id="time" hidden>0:00</div>
+<p id="hint" role="status"></p>
+<p id="warn" role="alert"></p>
+<div id="mode" role="group" aria-label="Режим записи" data-label="Recording mode">
+<button id="ride" aria-pressed="true" data-en="Sensors">Датчики</button>
+<button id="camera" aria-pressed="false" disabled data-en="Video">Видео</button>
+</div>
+<canvas id="frame" hidden aria-label="Кадр с камеры" data-label="Camera frame"></canvas>
+<video id="playback" playsinline controls hidden></video>
+<dl id="sensors" hidden>
+<div><dt data-en="Gyroscope, Hz">Гироскоп, Гц</dt><dd id="mhz">…</dd></div>
+<div><dt data-en="GPS, Hz">GPS, Гц</dt><dd id="ghz">…</dd></div>
+<div><dt data-en="GPS accuracy">Точность GPS</dt><dd id="acc">…</dd></div>
+<div><dt data-en="Speed">Скорость</dt><dd id="spd">…</dd></div>
+<div><dt data-en="Screen stays on">Экран не гаснет</dt><dd id="lock">…</dd></div>
+</dl>
+<section id="result" hidden>
+<p id="saved" hidden data-en="Run saved to history">Заезд сохранён в истории</p>
+<dl>
+<div><dt data-en="Duration">Время записи</dt><dd id="duration"></dd></div>
+<div><dt data-en="Top speed">Пик скорости</dt><dd id="peak"></dd></div>
+</dl>
+<small id="comparison"></small>
+<div id="plot">
+<p data-en="GPS speed, km/h">Скорость по GPS, км/ч</p>
+<div id="timeline">
+<svg id="chart" viewBox="0 0 320 108" role="img" aria-label="Скорость за время записи" data-label="Speed over time">
+<path id="trace" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<input id="seek" type="range" min="0" step="0.1" value="0" hidden aria-label="Перемотка видео" data-label="Seek video">
+</div>
+<div class="pair"><small>0:00</small><small id="finishTime"></small></div>
+<small id="seekHint" hidden data-en="Tap the graph to seek in the video.">Коснитесь графика, чтобы перемотать видео.</small>
+</div>
+</section>
+<section id="library" hidden>
+<button id="loadRun" aria-haspopup="dialog" data-en="Load run">Загрузить заезд</button>
+<div id="period">
+<button id="all" aria-pressed="true" data-en="All time">Всё время</button>
+<button id="month" aria-pressed="false" data-en="30 days">30 дней</button>
+</div>
+<dl><div><dt data-en="Runs">Заездов</dt><dd id="count"></dd></div>
+<div><dt data-en="Top speed">Пик скорости</dt><dd id="best"></dd></div></dl>
+</section>
+<section id="history" hidden></section>
+<button id="recent" hidden></button>
+<button id="guide" aria-haspopup="dialog" disabled data-en="How to record a run">Как записать заезд</button>
+<small id="cameraNote" hidden data-en="Speed and time in frame · Silent · Up to 96 MB">Скорость и время в кадре · Без звука · До 96 МБ</small>
+<footer>
+<p class="note" id="privacy" data-en="Data stays on this phone. Coordinates and screen content aren’t recorded. Don’t use your phone while driving.">Данные остаются на телефоне. Координаты и экран не записываем. Не трогайте телефон на ходу.</p>
+<button id="act" class="main" disabled></button>
+<button id="sendRun" class="action" hidden data-en="Share run">Поделиться заездом</button>
+<small id="sendHint" hidden></small>
+<button id="movie" class="action" hidden data-en="Save video">Сохранить видео</button>
+<button id="share" class="action" hidden data-en="Save CSV">Сохранить CSV</button>
+<button id="drop" class="action" hidden data-en="Delete recording">Удалить запись</button>
+</footer>
+</main>
+<dialog id="importRun" aria-labelledby="importTitle">
+<div class="pair"><h2 id="importTitle" data-en="Load run">Загрузить заезд</h2><button id="cancelImport" data-en="Close">Закрыть</button></div>
+<label><span data-en="Drift file or CSV">Файл .drift или CSV</span>
+<input id="recordingFile" type="file"></label>
+<label id="attachVideo" hidden><span data-en="Optional video starting at the same time">Видео с тем же временем старта, если есть</span>
+<input id="videoFile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
+<small data-en="Only open files from people you trust. Runs are saved on this device.">Открывайте файлы только от тех, кому доверяете. Заезд сохранится на этом устройстве.</small>
+<small id="importError" role="alert"></small>
+<button id="confirmImport" class="main" disabled data-en="Load">Загрузить</button>
+</dialog>
+<dialog id="instructions" aria-labelledby="guideTitle">
+<div class="pair"><h2 id="guideTitle" data-en="Quick start">Как записать заезд</h2><button id="dismiss" data-en="Close">Закрыть</button></div>
+<ol id="guideList" tabindex="0">
+<li><b data-en="Mount your phone">Закрепите телефон</b>
+<p data-en="Park on level ground. Secure the phone so it won’t shake. Choose Video to check the frame or Sensors to keep the camera off.">Остановитесь на ровном месте. Закрепите телефон так, чтобы он не качался. Для съёмки выберите «Видео» и проверьте кадр. В режиме «Датчики» камера выключена.</p></li>
+<li><b data-en="Enable sensors">Включите датчики</b>
+<p data-en="Allow motion and location access. Stay still for two seconds to measure phone tilt and gyroscope drift.">Разрешите доступ к движению и геопозиции. Две секунды покоя нужны, чтобы измерить наклон телефона и показания гироскопа без движения.</p></li>
+<li><b data-en="Start recording">Начните запись</b>
+<p data-en="Wait for “Ready to record” and tap “Start recording” before moving. Without GPS speed, skipping the check may prevent drift analysis.">Дождитесь надписи «Можно записывать». Нажмите «Начать запись» до движения. Если GPS не передаёт скорость, можно пропустить проверку, но разбор заноса может не получиться.</p></li>
+<li><b data-en="Finish the run">Завершите заезд</b>
+<p data-en="Keep the page open. Tap Stop once parked. In History you can review speed, share data and save the video.">Оставьте страницу открытой. После полной остановки нажмите «Остановить». В истории можно посмотреть скорость, отправить запись и сохранить видео.</p></li>
+</ol>
+<button id="example" data-en="View sample run">Посмотреть пример заезда</button>
+</dialog>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const language = (navigator.languages?.length ? navigator.languages : [navigator.language])
+  .map(tag => tag?.split("-")[0].toLowerCase()).find(code => code === "ru" || code === "en") || "en";
+const t = (ru, en) => language === "ru" ? ru : en;
+document.documentElement.lang = language;
+if (language === "en") {
+  for (const el of document.querySelectorAll("[data-en]")) el.textContent = el.dataset.en;
+  for (const el of document.querySelectorAll("[data-label]")) el.setAttribute("aria-label", el.dataset.label);
+}
+const HEADER = "# drift-recorder v1; время в мс от 1970\n" +
+  "# m,t,ax_g,ay_g,az_g,ax,ay,az,rot_alpha,rot_beta,rot_gamma,interval\n" +
+  "# o,t,alpha,beta,gamma,compass,compass_acc\n" +
+  "# g,t_fix,t_arrival,lat,lon,acc,speed,heading,alt\n# e,t,event\n";
+let state = "idle", run = 0, startedAt = 0, buf = [], db = null, file = null, lock = null, writeError = false;
+const seen = { m: [], g: [] };
+let lastFix = null;
+
+const now = () => performance.timeOrigin + performance.now();
+const cell = v => v === null || v === undefined || Number.isNaN(v) ? "" : typeof v === "number" ? String(+v.toFixed(7)) : v;
+const preparation = [];
+function row(...v) {
+  if (state === "rec") buf.push(v.map(cell).join(","));
+  else if (state === "ready" && !$("mode").hidden && !document.hidden && (v[0] === "m" || v[0] === "g")) {
+    preparation.push(v);
+    const cutoff = now() - 4000;
+    while (preparation[0]?.[1] < cutoff) preparation.shift();
+  }
+}
+
+// Screen raw samples here. phone.py still() checks smoothed data during analysis.
+function preparationIssue() {
+  const motion = preparation.filter(v => v[0] === "m");
+  const gps = preparation.filter(v => v[0] === "g" && Number.isFinite(v[6]) && v[6] >= 0);
+  if (!motion.length || now() - motion.at(-1)[1] > 500) return t("Ждём гироскоп. Проверьте доступ к движению.", "Waiting for the gyroscope. Check motion access.");
+  if (!gps.length || now() - gps.at(-1)[1] > 1500) return t("Ждём скорость GPS. Проверьте доступ к геопозиции.", "Waiting for GPS speed. Check location access.");
+  if (gps.some(v => v[6] >= 0.5)) return t("Остановитесь на ровном месте.", "Stop on level ground.");
+  const start = motion[0][1], end = motion.at(-1)[1];
+  if (end - start < 2000 || motion.some((v,i) => i && v[1] - motion[i-1][1] > 500))
+    return t("Стойте на месте. Нужно 2 секунды покоя.", "Stay still for 2 seconds.");
+  if (gps.length < 2 || gps[0][1] > start + 1000 || gps.at(-1)[1] < end - 1000 ||
+      gps.some((v,i) => i && (v[1] <= gps[i-1][1] || v[1] - gps[i-1][1] > 1500)))
+    return t("Ждём устойчивый сигнал GPS. Не двигайтесь.", "Waiting for a stable GPS signal. Stay still.");
+  function spread(first) {
+    let variance = 0;
+    for (let k = first; k < first + 3; k++) {
+      if (motion.some(v => !Number.isFinite(v[k]))) return Infinity;
+      const mean = motion.reduce((sum,v) => sum + v[k], 0) / motion.length;
+      variance += motion.reduce((sum,v) => sum + (v[k] - mean) ** 2, 0) / motion.length;
+    }
+    return Math.sqrt(variance);
+  }
+  if (spread(2) >= 0.3 || spread(8) >= 1) return t("Телефон двигается. Проверьте крепление.", "The phone is moving. Check the mount.");
+  return "";
+}
+
+function showPreparation() {
+  const issue = preparationIssue();
+  const title = issue ? t("Проверка датчиков", "Checking sensors") : t("Можно записывать", "Ready to record");
+  if ($("title").textContent !== title) {
+    $("title").textContent = title;
+    $("act").textContent = issue ? t("Начать без проверки", "Skip check and start") : t("Начать запись", "Start recording");
+  }
+  const text = issue || t("Данные покоя получены. Начните запись до движения.", "Check complete. Start recording before moving.");
+  if ($("hint").textContent !== text) say(text);
+}
+const tick = k => { const t = performance.now(); seen[k].push(t); while (seen[k][0] < t - 5000) seen[k].shift(); };
+function rate(k) {
+  const s = seen[k], t = performance.now();
+  if (s.length < 2 || t - s[s.length - 1] > 3000) return 0;
+  return (s.length - 1) * 1000 / (s[s.length - 1] - s[0]);
+}
+
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity || {}, a = e.acceleration || {}, r = e.rotationRate || {};
+  if (r.alpha === null || r.alpha === undefined) return;
+  tick("m");
+  row("m", performance.timeOrigin + e.timeStamp, g.x, g.y, g.z, a.x, a.y, a.z, r.alpha, r.beta, r.gamma, e.interval);
+}
+function onTurn(e) {
+  row("o", performance.timeOrigin + e.timeStamp, e.alpha, e.beta, e.gamma, e.webkitCompassHeading, e.webkitCompassAccuracy);
+}
+function onFix(p) {
+  const c = p.coords;
+  tick("g"); lastFix = c;
+  row("g", p.timestamp, now(), null, null, c.accuracy, c.speed, c.heading, c.altitude);
+}
+
+const openDb = () => new Promise((ok, no) => {
+  const q = indexedDB.open("drift-recorder", 1);
+  q.onupgradeneeded = () => q.result.createObjectStore("chunks", { autoIncrement: true });
+  q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
+});
+const tx = (mode, work) => new Promise((ok, no) => {
+  const t = db.transaction("chunks", mode), q = work(t.objectStore("chunks"));
+  t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error);
+});
+// A failed write must return its rows before the next write takes the buffer.
+let writes = Promise.resolve();
+function flush() {
+  writes = writes.then(writeBuffer);
+  return writes;
+}
+async function writeBuffer() {
+  if (!buf.length) return;
+  const part = buf; buf = [];
+  try { await tx("readwrite", s => s.add({ run, text: part.join("\n") + "\n" })); writeError = false; }
+  catch (err) { buf = part.concat(buf); writeError = true; }
+}
+// Linear scan of local history. Add a run index for large collections.
+function scan(visit) {
+  return tx("readonly", store => {
+    const q = store.openCursor();
+    q.onsuccess = () => {
+      const cursor = q.result;
+      if (cursor) { visit(cursor.value); cursor.continue(); }
+    };
+    return q;
+  });
+}
+async function build(id) {
+  const parts = [];
+  await scan(chunk => { if (chunk.run === id) parts.push(chunk.text); });
+  const name = "zaezd-" + new Date(id).toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".csv";
+  return new File([HEADER, ...parts], name, { type: "text/csv" });
+}
+
+async function keepAwake() {
+  try { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); }
+  catch (err) { lock = null; }
+}
+function say(text, bad) { $("hint").textContent = text; $("hint").className = bad ? "bad" : ""; }
+
+async function enable() {
+  if (!navigator.geolocation) return say(t("Браузер не даёт доступ к GPS.", "GPS is unavailable in this browser."), true);
+  if (!window.isSecureContext) return say(t("Страница открыта без HTTPS, Safari не даст датчики.", "Open the page over HTTPS to use sensors in Safari."), true);
+  if (!window.DeviceMotionEvent) return say(t("В этом браузере нет доступа к датчикам движения.", "Motion sensors are unavailable in this browser."), true);
+  // Оба запроса уходят до первого await: iOS принимает их только прямо из нажатия.
+  $("camera").disabled = $("act").disabled = $("nav").disabled = $("guide").disabled = true;
+  try {
+    const ask = [window.DeviceMotionEvent, window.DeviceOrientationEvent]
+      .map(E => E && E.requestPermission ? E.requestPermission() : "granted");
+    if ((await Promise.all(ask)).some(x => x !== "granted")) throw new Error("denied");
+  } catch (err) {
+    return say(t("Нет доступа к движению. Полностью закройте Safari, откройте страницу снова и нажмите «Разрешить».", "Motion access denied. Quit Safari, reopen the page and tap Allow."), true);
+  } finally {
+    $("camera").disabled = $("act").disabled = $("nav").disabled = $("guide").disabled = false;
+  }
+  addEventListener("devicemotion", onMotion);
+  addEventListener("deviceorientation", onTurn);
+  state = "ready";
+  homeScreen();
+  navigator.geolocation.watchPosition(onFix, e => {
+    if (e.code === 1) $("warn").textContent = t("Нет доступа к геопозиции. Разрешите её для Safari в настройках iPhone, включив точную геопозицию.", "Allow Safari to use Precise Location in your iPhone settings.");
+  }, { enableHighAccuracy: true, maximumAge: 0 });
+  await keepAwake();
+}
+const guide = $("instructions");
+
+$("guide").onclick = () => {
+  if (source.srcObject || $("guide").hidden || $("guide").disabled || guide.open) return;
+  guide.showModal();
+  $("guideList").scrollTop = 0;
+};
+$("dismiss").onclick = () => guide.close();
+$("example").onclick = () => {
+  guide.close();
+  showExample();
+};
+let tape = false;
+function setTape(enabled) {
+  tape = enabled;
+  $("vhs").setAttribute("aria-pressed", String(tape));
+  $("app").className = tape ? "vhs" : "";
+}
+$("vhs").onclick = () => setTape(!tape);
+const source = $("source"), frame = $("frame");
+let recorder = null, drawing = null, videoDone = null, videoIssue = "", playbackURL = null;
+
+function sizeFrame() {
+  const scale = Math.min(1, 960 / Math.max(source.videoWidth, source.videoHeight));
+  frame.width = Math.round(source.videoWidth * scale / 2) * 2;
+  frame.height = Math.round(source.videoHeight * scale / 2) * 2;
+}
+
+function drawFrame() {
+  const ctx = frame.getContext("2d"), w = frame.width, h = frame.height;
+  const sw = source.videoWidth, sh = source.videoHeight;
+  if (!sw || !sh) return;
+  // Keep the entire view if the camera changes orientation during recording.
+  const fit = Math.min(w/sw, h/sh);
+  const width = Math.round(sw*fit), height = Math.round(sh*fit);
+  const unit = Math.min(w,h) / 480;
+  ctx.save();
+  if (width !== w || height !== h) {
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, w, h);
+  }
+  if (tape) ctx.filter = "saturate(76%) contrast(108%) blur(0.65px)";
+  ctx.drawImage(source, (w-width)/2, (h-height)/2, width, height);
+  ctx.restore();
+  if (tape) {
+    const tint = ctx.createLinearGradient(0,0,0,h);
+    tint.addColorStop(0, "rgba(255,195,103,.12)");
+    tint.addColorStop(1, "rgba(16,54,67,.23)");
+    ctx.fillStyle = tint;
+    ctx.fillRect(0,0,w,h);
+    ctx.fillStyle = "rgba(10,12,25,.13)";
+    for (let y=0; y<h; y+=Math.max(3,Math.round(3*unit))) ctx.fillRect(0,y,w,1);
+    const line = h - Math.round((7 + Math.random()*4)*unit);
+    ctx.drawImage(frame,0,line,w,3,5,line,w,3);
+  }
+  ctx.save();
+  ctx.scale(unit,unit);
+  const x = w/unit-26, y = h/unit-25;
+  ctx.font = "bold 23px monospace";
+  ctx.shadowColor = "#080d13";
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 2;
+  function label(text,left,top) {
+    if (tape) {
+      ctx.fillStyle = "#ec6089";
+      ctx.fillText(text,left-1.6,top);
+      ctx.fillStyle = "#58d6ce";
+      ctx.fillText(text,left+1.6,top);
+    }
+    ctx.fillStyle = tape ? "#fff6da" : "white";
+    ctx.fillText(text,left,top);
+  }
+  const live = state === "rec";
+  label(live ? "● REC" : "STBY",26,43);
+  ctx.save();
+  ctx.globalAlpha = .85;
+  ctx.font = "italic 900 22px sans-serif";
+  label("Drift Telemetry",26,y);
+  if (tape) {
+    ctx.font = "bold 16px monospace";
+    label("峠 / SP",26,y-28);
+  }
+  ctx.restore();
+  ctx.textAlign = "right";
+  label(live ? duration(performance.now()-startedAt) : "0:00",x,43);
+  const v = rate("g") && lastFix && Number.isFinite(lastFix.speed) && lastFix.speed >= 0
+    ? Math.round(lastFix.speed * 3.6) : "--";
+  label(v + t(" км/ч", " km/h"),x,y);
+  ctx.restore();
+}
+
+function showCamera(active) {
+  $("app").setAttribute("data-camera", String(active));
+  source.hidden = $("finder").hidden = $("tally").hidden = $("cameraNote").hidden = $("vhs").hidden = !active;
+  if (active) window.scrollTo(0,0);
+  $("ride").setAttribute("aria-pressed", String(!active));
+  $("camera").setAttribute("aria-pressed", String(active));
+}
+
+function closeCamera() {
+  clearInterval(drawing);
+  source.srcObject?.getTracks().forEach(track => track.stop());
+  source.srcObject = null;
+  showCamera(false);
+  setTape(false);
+}
+
+function interruptCamera() {
+  if (recorder) {
+    videoIssue = t("Видео прервалось.", "Video interrupted.");
+    $("phase").textContent = t("Только датчики", "Sensors only");
+    if (recorder.state === "recording") recorder.stop();
+  } else videoIssue = t("Камера выключена. Включите её снова перед стартом.", "Camera off. Turn it back on before starting.");
+  $("warn").textContent = recorder ? videoIssue + t(" Датчики продолжают запись.", " Sensor recording continues.") : videoIssue;
+  closeCamera();
+}
+
+$("ride").onclick = closeCamera;
+$("camera").onclick = async () => {
+  if (source.srcObject) return;
+  $("warn").textContent = "";
+  $("ride").disabled = true;
+  $("act").disabled = $("camera").disabled = $("nav").disabled = $("guide").disabled = true;
+  try {
+    if (!window.MediaRecorder || !frame.captureStream || !navigator.mediaDevices?.getUserMedia) throw new Error();
+    source.srcObject = await navigator.mediaDevices.getUserMedia({
+      audio:false, video:{ facingMode:{ ideal:"environment" }, width:{ ideal:960 }, height:{ ideal:720 } }
+    });
+    if (document.visibilityState === "hidden") throw new Error();
+    await source.play();
+    source.srcObject.getVideoTracks()[0].onended = interruptCamera;
+    sizeFrame();
+    drawFrame();
+    showCamera(true);
+  } catch {
+    closeCamera();
+    $("warn").textContent = t("Камера недоступна. Проверьте разрешение или запишите только датчики.", "Camera unavailable. Check permissions or record sensors only.");
+  } finally {
+    $("ride").disabled = $("act").disabled = $("camera").disabled = $("nav").disabled = $("guide").disabled = false;
+  }
+};
+
+function startVideo() {
+  let stream;
+  try {
+    sizeFrame();
+    if (!frame.width || !frame.height) throw new Error();
+    stream = frame.captureStream(24);
+    const r = new MediaRecorder(stream);
+    const chunks = [];
+    let bytes = 0;
+    videoDone = new Promise(resolve => {
+      r.ondataavailable = e => {
+        if (!e.data.size) return;
+        chunks.push(e.data);
+        bytes += e.data.size;
+        // Bound memory for short runs. Stream chunks to IndexedDB for longer clips.
+        if (bytes >= 96*1024*1024 && r.state === "recording") interruptCamera();
+      };
+      r.onerror = interruptCamera;
+      r.onstop = () => {
+        stream.getTracks().forEach(track => track.stop());
+        if (!bytes) {
+          videoIssue = t("Камера не записала видео.", "No video was recorded.");
+          return resolve(null);
+        }
+        const type = chunks[0].type || r.mimeType;
+        const ext = type.startsWith("video/mp4") ? "mp4" : "webm";
+        resolve(new File(chunks, "drift-" + run + "." + ext, { type }));
+      };
+    });
+    r.start(1000);
+    recorder = r;
+    return true;
+  } catch {
+    stream?.getTracks().forEach(track => track.stop());
+    videoDone = null;
+    closeCamera();
+    $("warn").textContent = t("Не удалось начать видео. Повторите попытку или начните без камеры.", "Couldn’t start video. Try again or record without the camera.");
+    return false;
+  }
+}
+
+function stopVideo() {
+  const done = videoDone;
+  if (recorder?.state === "recording") recorder.stop();
+  recorder = null;
+  closeCamera();
+  return done;
+}
+
+async function begin() {
+  const issue = preparationIssue();
+  if (issue && !confirm(issue + t(" Без проверки разбор заноса может не получиться. Начать запись?", " Skipping the check may prevent drift analysis. Start recording?"))) return;
+  videoIssue = "";
+  if (source.srcObject && !startVideo()) return;
+  run = Date.now(); startedAt = performance.now(); buf = []; file = null; state = "rec";
+  row("e", now(), "start"); row("e", now(), "ua " + navigator.userAgent.replace(/,/g, " "));
+  if (!issue) for (const sample of preparation) row(...sample);
+  screen("rec", recorder ? t("Видео и датчики", "Video and sensors") : t("Идёт запись", "Recording"), t("Замер", "Live data"));
+  $("time").textContent = "0:00";
+  if (recorder) {
+    drawFrame();
+    drawing = setInterval(drawFrame, 1000/24);
+  }
+  say(t("Не сворачивайте страницу до остановки.", "Keep this page open until you stop."));
+  if (!lock) await keepAwake();
+}
+async function end() {
+  row("e", now(), "stop"); state = "ready";
+  const finished = stopVideo();
+  $("act").disabled = true;
+  try {
+    await flush();
+    if (writeError) throw new Error();
+    const video = await finished;
+    if (video) {
+      try {
+        await tx("readwrite", s => s.add({ run, text:"", video }));
+        videoDone = null;
+      }
+      catch { videoIssue = t("Видео доступно только до ухода с этой страницы. Сохраните его сейчас.", "Save the video now. It will be lost when you leave this page."); }
+    }
+    await restore();
+    const item = runs.find(r => r.id === run);
+
+    if (video) item.video = video;
+    review(item, runs[runs.indexOf(item)+1]);
+    videoDone = null;
+    if (videoIssue) $("warn").textContent += " " + videoIssue;
+  } catch {
+    $("act").textContent = t("Повторить сохранение", "Retry saving");
+    say(t("Не удалось сохранить запись. Проверьте свободное место.", "Couldn’t save the run. Check available storage."), true);
+  } finally { $("act").disabled = false; }
+}
+$("share").onclick = () => exportFile(file);
+async function exportFile(file) {
+  const data = { files: [file] };
+  if (navigator.canShare?.(data)) {
+    const url = "https://vladyrary.github.io/drift-record/recorder.html";
+    if (file.type.startsWith("video/") && location.origin + location.pathname === url &&
+        navigator.canShare({ ...data, url })) data.url = url;
+    try { await navigator.share(data); }
+    catch (err) {
+      if (err.name === "AbortError") return;
+      if (!file.name.endsWith(".drift")) return say(t("Не удалось сохранить файл. ", "Couldn’t save the file. ") + err.message, true);
+      return download(file);
+    }
+    return;
+  }
+  download(file);
+}
+function download(file) {
+  if (file.name.endsWith(".drift")) say(t("Отправьте скачанный файл .drift через «Файлы».", "Share the downloaded .drift file from Files."));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+$("drop").onclick = async () => {
+  if (!confirm(t("Удалить эту запись с телефона? Вернуть её будет нельзя.", "Delete this run from your phone? This cannot be undone."))) return;
+  const gone = run;
+  $("drop").disabled = $("act").disabled = $("nav").disabled = true;
+  try {
+    await tx("readwrite", s => {
+      const q = s.openCursor();
+      q.onsuccess = () => { const c = q.result; if (c) { if (c.value.run === gone) c.delete(); c.continue(); } };
+      return q;
+    });
+    await restore();
+    showHistory();
+  } catch {
+    say(t("Не удалось обновить историю. Перезагрузите страницу.", "Couldn’t refresh history. Reload the page."), true);
+  } finally {
+    $("drop").disabled = $("act").disabled = $("nav").disabled = false;
+  }
+};
+let runs = [];
+const duration = ms => Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0");
+const stamp = id => new Date(id).toLocaleString(language, { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" });
+const speed = v => v == null ? t("Нет данных", "No data") : v + t(" км/ч", " km/h");
+
+function summarize(item, text) {
+  for (const line of text.split("\n")) {
+    if (!line) continue;
+    const [kind, t, event, lat, lon, , value] = line.split(",");
+    if (!Number.isFinite(+t)) continue;
+    item.start ??= +t;
+    item.end = Math.max(item.end, +t);
+    if (kind === "e" && event === "stop") item.complete = true;
+    if (kind === "e" && event === "hidden") item.gap = true;
+    if (kind !== "g") continue;
+    if (lat || lon) item.legacy = true;
+    if (!value || !Number.isFinite(+value) || +value < 0 || +t < item.start) continue;
+    const v = Math.round(+value * 3.6);
+    item.points.push([+t - item.start, v]);
+    item.peak = Math.max(item.peak ?? 0, v);
+  }
+  item.ms = item.end - item.start;
+}
+
+const maxCSV = 32*1024*1024;
+// ASCII header, UTF-8 CSV bytes, then the original video bytes. Slice without decoding video as text.
+function packRun(csv, video) {
+  const type = video ? video.type.split(";")[0] : "-";
+  const header = "DRIFT1 " + csv.size + " " + (video?.size || 0) + " " + type + "\n";
+  return new File([header, csv, video || ""], csv.name.replace(/\.csv$/, ".drift"), { type:"application/octet-stream" });
+}
+
+async function readRecording(source, video) {
+  let csv = source;
+  if (!/\.csv$/i.test(source.name)) {
+    const header = (await source.slice(0, 64).text()).match(/^DRIFT1 (\d{1,9}) (\d{1,10}) (-|video\/(?:mp4|webm|quicktime))\n/);
+    if (!header) return null;
+    const offset = header[0].length, end = offset + Number(header[1]);
+    if (source.size !== end + Number(header[2]) || (header[3] === "-") !== (end === source.size)) return null;
+    csv = source.slice(offset, end);
+    video = end < source.size ? source.slice(end, source.size, header[3]) : null;
+  }
+  // Bound in-memory parsing on phones. Stream larger CSVs in chunks if needed.
+  if (csv.size > maxCSV) throw new RangeError();
+  const chunk = parseRecording(await csv.text());
+  if (!chunk || !video) return chunk;
+  const type = video.type.split(";")[0];
+  const ext = { "video/mp4":"mp4", "video/webm":"webm", "video/quicktime":"mov" }[type];
+  if (!ext || !video.size) return null;
+  const probe = document.createElement("video");
+  const url = URL.createObjectURL(video);
+  try {
+    const readable = await new Promise(resolve => {
+      const timer = setTimeout(() => resolve(false), 10000);
+      probe.onloadedmetadata = probe.onerror = () => {
+        clearTimeout(timer);
+        resolve(probe.videoWidth > 0);
+      };
+      probe.preload = "metadata";
+      probe.src = url;
+    });
+    if (!readable) return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  chunk.video = new File([video], "drift-" + chunk.run + "." + ext, { type });
+  return chunk;
+}
+
+function parseRecording(csv) {
+  const text = csv.replace(/\r\n/g, "\n");
+  if (!text.startsWith(HEADER)) return null;
+  const body = text.slice(HEADER.length).trimEnd() + "\n";
+  let start, stopped = false;
+  for (const [line] of body.matchAll(/[^\n]+/g)) {
+    if (stopped || line.length > 4096) return null;
+    const [kind, time, ...fields] = line.split(",");
+    if (!/^\d{1,13}(\.\d+)?$/.test(time) || +time <= 0) return null;
+    if (!start) {
+      if (kind !== "e" || fields.length !== 1 || fields[0] !== "start") return null;
+      start = +time;
+    } else if (kind === "e") {
+      if (fields.length !== 1 || !/^(stop|hidden|visible|ua [^\r\n]*)$/.test(fields[0])) return null;
+      stopped = fields[0] === "stop";
+      if (stopped && +time < start) return null;
+    } else {
+      if (kind === "o" ? ![3, 5].includes(fields.length) : fields.length !== ({ m:10, g:7 })[kind]) return null;
+      if (fields.some(v => v && (!/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(v) || !Number.isFinite(+v)))) return null;
+      if (kind === "g" && (fields[1] || fields[2] || !Number.isFinite(fields[4] * 3.6))) return null;
+    }
+  }
+  return start >= 1 ? { run:Math.floor(start), text:body } : null;
+}
+
+async function insertRecording(chunk) {
+  // Check and insert in one transaction so two tabs cannot merge the same run.
+  const start = chunk.text.split("\n", 1)[0];
+  let duplicate = false;
+  await tx("readwrite", store => {
+    const q = store.openCursor();
+    q.onsuccess = () => {
+      const cursor = q.result;
+      if (!cursor) store.add(chunk);
+      else if (cursor.value.run === chunk.run || cursor.value.text.startsWith(start + "\n")) duplicate = true;
+      else cursor.continue();
+    };
+    return q;
+  });
+  return !duplicate;
+}
+
+const importer = $("importRun"), recordingFile = $("recordingFile"), videoFile = $("videoFile");
+const load = $("confirmImport");
+$("loadRun").onclick = () => {
+  recordingFile.value = videoFile.value = $("importError").textContent = "";
+  load.disabled = $("attachVideo").hidden = true;
+  importer.showModal();
+};
+$("cancelImport").onclick = () => importer.close();
+recordingFile.onchange = () => {
+  videoFile.value = $("importError").textContent = "";
+  load.disabled = !recordingFile.files.length;
+  $("attachVideo").hidden = !/\.csv$/i.test(recordingFile.files[0]?.name);
+};
+load.onclick = async () => {
+  const error = $("importError");
+  error.textContent = t("Проверяем запись…", "Checking the run…");
+  importer.oncancel = event => event.preventDefault();
+  load.disabled = recordingFile.disabled = videoFile.disabled = $("cancelImport").disabled = true;
+  try {
+    const chunk = await readRecording(recordingFile.files[0], videoFile.files[0]);
+    if (!chunk) {
+      error.textContent = t("Не удалось прочитать запись или видео. Выберите .drift или CSV из приложения без координат.", "Couldn’t read the run or video. Choose a .drift file or a recorder CSV without coordinates.");
+      return;
+    }
+    if (!await insertRecording(chunk)) {
+      error.textContent = t("Этот заезд уже есть в истории.", "This run is already in your history.");
+      return;
+    }
+    await restore();
+    recentOnly = false;
+    importer.close();
+    openRun(runs.find(item => item.id === chunk.run));
+  } catch (err) {
+    error.textContent = err instanceof RangeError ? t("Размер CSV больше 32 МБ.", "CSV exceeds 32 MB.") :
+      t("Не удалось загрузить заезд. Проверьте файл и свободное место.", "Couldn’t load the run. Check the file and available storage.");
+  } finally {
+    importer.oncancel = null;
+    load.disabled = recordingFile.disabled = videoFile.disabled = $("cancelImport").disabled = false;
+  }
+};
+
+async function restore() {
+  const items = new Map();
+  await scan(chunk => {
+    if (!items.has(chunk.run)) items.set(chunk.run, { id:chunk.run, points:[], end:0 });
+    summarize(items.get(chunk.run), chunk.text);
+    if (chunk.video) items.get(chunk.run).video = chunk.video;
+  });
+  runs = [...items.values()].sort((a,b) => b.id - a.id);
+
+}
+
+function screen(view, phase, title, stored = false) {
+  preparation.length = 0;
+  const home = view === "home", rec = view === "rec", result = view === "result";
+  if (!home && !rec) closeCamera();
+  if (playbackURL) {
+    $("seek").hidden = $("seekHint").hidden = true;
+    $("seek").oninput = null;
+    $("playback").ontimeupdate = $("playback").onseeking = $("playback").onloadedmetadata = null;
+    $("playback").pause();
+    $("playback").removeAttribute("src");
+    URL.revokeObjectURL(playbackURL);
+    playbackURL = null;
+  }
+  $("movie").hidden = $("playback").hidden = true;
+  $("movie").onclick = null;
+  $("vhs").hidden = !home || !source.srcObject;
+  $("cameraNote").hidden = !home || !source.srcObject;
+  $("phase").textContent = phase;
+  $("title").textContent = title;
+  $("road").style.display = home && state !== "ready" ? "block" : "none";
+  $("time").hidden = !rec;
+  $("nav").disabled = rec;
+  $("nav").hidden = rec;
+  const libraryLink = home || stored;
+  $("nav").textContent = libraryLink ? t("История", "History") + (runs.length ? " · " + runs.length : "") : t("К старту", "Home");
+  $("nav").onclick = libraryLink ? showHistory : homeScreen;
+  $("mode").hidden = !home;
+  $("guide").hidden = !home;
+  $("library").hidden = $("history").hidden = view !== "history";
+  $("saved").hidden = !stored;
+  $("recent").hidden = !home || state === "ready" || !runs.length;
+  if (!$("recent").hidden) {
+    $("recent").textContent = t("Последний заезд · ", "Last run · ") + stamp(runs[0].id);
+    $("recent").onclick = () => openRun(runs[0]);
+  }
+  $("sensors").hidden = !(rec || home && state === "ready");
+  $("result").hidden = !result;
+  $("sendRun").onclick = null;
+  $("sendHint").hidden = true;
+  $("sendRun").hidden = $("share").hidden = $("drop").hidden = !stored;
+  $("privacy").hidden = !home;
+  $("warn").textContent = "";
+  say("");
+  $("act").textContent = rec ? t("Остановить", "Stop") : home ? (state === "ready" ? t("Начать запись", "Start recording") : t("Включить датчики", "Enable sensors")) : t("Новый заезд", "New run");
+  $("act").className = rec ? "main stop" : "main";
+  $("act").onclick = home ? (state === "ready" ? begin : enable) : rec ? end : homeScreen;
+  window.scrollTo(0,0);
+}
+
+function homeScreen() {
+  file = null;
+  screen("home", t("Подготовка", "Setup"), t("Новый заезд", "New run"));
+  if (state === "ready") showPreparation();
+  else say(t("Остановитесь на ровном месте. Закрепите телефон и разрешите доступ к движению и геопозиции.", "Park on level ground and mount your phone. Allow motion and location access when prompted."));
+}
+
+let recentOnly = false;
+$("all").onclick = () => { recentOnly = false; showHistory(); };
+$("month").onclick = () => { recentOnly = true; showHistory(); };
+
+function showHistory() {
+  file = null;
+  screen("history", t("На телефоне", "On this phone"), t("История", "History"));
+  $("history").replaceChildren();
+  const cutoff = Date.now() - 30 * 86400000;
+  const list = recentOnly ? runs.filter(item => item.id >= cutoff) : runs;
+  $("all").setAttribute("aria-pressed", String(!recentOnly));
+  $("month").setAttribute("aria-pressed", String(recentOnly));
+  $("count").textContent = String(list.length);
+  const peaks = list.filter(item => item.complete && item.peak != null).map(item => item.peak);
+  $("best").textContent = peaks.length ? speed(Math.max(...peaks)) : t("Нет данных", "No data");
+  if (!list.length) say(runs.length ? t("За последние 30 дней заездов не было.", "No runs in the last 30 days.") : t("Здесь появятся записи после первого заезда.", "Your first run will appear here."));
+  for (const item of list) {
+    const button = document.createElement("button");
+    const label = document.createElement("span"), detail = document.createElement("small"), time = document.createElement("span");
+    label.textContent = stamp(item.id);
+    detail.textContent = (item.video ? t("Видео · ", "Video · ") : "") + (item.complete ? speed(item.peak) : t("Запись прервана", "Recording interrupted"));
+    label.append(detail);
+    time.textContent = duration(item.ms) + "";
+    button.append(label, time);
+    button.onclick = () => openRun(item);
+    $("history").append(button);
+  }
+}
+
+function openRun(item) {
+  run = item.id;
+  file = null;
+  review(item, runs[runs.indexOf(item)+1]);
+}
+
+function syncVideo(ms) {
+  const video = $("playback"), seek = $("seek");
+  seek.max = ms / 1000;
+  function update() {
+    seek.value = Math.min(video.currentTime, ms / 1000);
+    seek.setAttribute("aria-valuetext", duration(seek.value * 1000));
+  }
+  video.ontimeupdate = video.onseeking = update;
+  video.onloadedmetadata = () => {
+    update();
+    seek.hidden = $("seekHint").hidden = false;
+  };
+  seek.oninput = () => {
+    video.currentTime = Number.isFinite(video.duration) ? Math.min(+seek.value, video.duration) : +seek.value;
+    update();
+  };
+}
+
+function review(item, prev) {
+  screen("result", item.id ? stamp(item.id) : t("Пример · вымышленные данные", "Sample run · simulated data"), t("Итоги заезда", "Run summary"), !!item.id);
+  if (item.id) {
+    $("sendRun").disabled = $("share").disabled = true;
+    build(item.id).then(csv => {
+      if (run !== item.id || $("result").hidden) return;
+      file = csv;
+      $("sendRun").hidden = !!item.legacy || csv.size > maxCSV;
+      $("sendHint").hidden = $("sendRun").hidden;
+      $("sendHint").textContent = item.video ?
+        t("Один файл .drift с данными и видео. Получатель откроет его в истории.", "One .drift file with data and video. Open it from History.") :
+        t("Файл .drift с данными заезда. Получатель откроет его в истории.", "One .drift file with run data. Open it from History.");
+      $("sendRun").onclick = () => exportFile(packRun(csv, item.video));
+      $("sendRun").disabled = $("share").disabled = false;
+    }).catch(() => {
+      if (run === item.id && !$("result").hidden) $("warn").textContent += t(" Не удалось подготовить файл.", " Couldn’t prepare the file.");
+    });
+  }
+  if (item.video) {
+    $("movie").hidden = $("playback").hidden = false;
+    if (item.points.length && item.ms > 0) syncVideo(item.ms);
+    $("playback").src = playbackURL = URL.createObjectURL(item.video);
+    $("movie").onclick = () => exportFile(item.video);
+  }
+  $("duration").textContent = $("finishTime").textContent = duration(item.ms);
+  $("peak").textContent = speed(item.peak);
+  const delta = item.peak - prev?.peak;
+  $("comparison").textContent = Number.isFinite(delta) && item.complete && prev.complete ?
+    t("Пик скорости к прошлому заезду ", "Peak speed vs. previous run ") + (delta > 0 ? "+" : "") + delta + t(" км/ч", " km/h") : "";
+  let last = -Infinity;
+  $("trace").setAttribute("d", item.points.map(([t,v]) => {
+    const move = t - last > 3000 || t < last;
+    last = t;
+    return (move ? "M" : "L") + (2 + 316*t/(item.ms || 1)) + " " + (104 - 100*v/(item.peak || 1)) + (move ? "h0" : "");
+  }).join(""));
+  $("plot").hidden = !item.points.length;
+  if (!item.points.length) say(t("GPS не передал скорость.", "GPS speed unavailable."));
+  $("warn").textContent = [!item.complete && t("Запись прервана.", "Recording interrupted."), item.gap && t("Safari сворачивали. Возможны пропуски.", "Safari was in the background. Some data may be missing."),
+    item.legacy && t("В старом файле есть координаты.", "This older file contains location data.")].filter(Boolean).join(" ");
+}
+
+function showExample() {
+  file = null;
+  const points = [0,0,0,8,21,34,41,46,51,48,36,32,39,50,59,64,61,49,42,45,38,24,10,0].map((v,i) => [i*2000,v]);
+  review({ ms:46000, peak:64, complete:true, points }, { peak:61, complete:true });
+}
+
+document.addEventListener("visibilitychange", async () => {
+  row("e", now(), document.visibilityState);
+  if (document.visibilityState === "hidden") {
+    preparation.length = 0;
+    if (source.srcObject) interruptCamera();
+    return flush();
+  }
+  if (state === "rec") $("warn").textContent = t("Safari сворачивали: в записи есть пропуск.", "Safari was in the background. Recording has a gap.");
+  if (state !== "idle") await keepAwake();
+});
+setInterval(() => { if (state === "rec") flush(); }, 2000);
+setInterval(() => {
+  if (state === "idle") return;
+  const m = rate("m"), g = rate("g");
+  $("mhz").textContent = m ? m.toFixed(0) : t("нет", "No");
+  $("ghz").textContent = g ? g.toFixed(1).replace(".", t(",", ".")) : t("нет", "No");
+  $("acc").textContent = g && lastFix ? `±${lastFix.accuracy.toFixed(0)} ${t("м", "m")}` : t("нет", "No");
+  $("spd").textContent = g && lastFix && lastFix.speed !== null && lastFix.speed >= 0 ? `${(lastFix.speed * 3.6).toFixed(0)}${t(" км/ч", " km/h")}` : t("··· км/ч", "··· km/h");
+  $("lock").textContent = lock ? t("да", "Yes") : t("нет", "No");
+  if (state === "ready" && !$("mode").hidden) return showPreparation();
+  if (state !== "rec") return;
+  const s = Math.floor((performance.now() - startedAt) / 1000);
+  $("time").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  if (writeError) say(t("Не удаётся записать на телефон. Проверьте свободную память.", "Can’t write to this phone. Check available storage."), true);
+  else if (!m) say(t("Гироскоп молчит, запись неполная.", "Gyroscope unavailable. Recording is incomplete."), true);
+  else if (!g) say(t("Нет сигнала GPS, запись неполная.", "GPS signal lost. Recording is incomplete."), true);
+  else say(t("Не сворачивайте страницу до остановки.", "Keep this page open until you stop."));
+
+}, 250);
+openDb().then(async d => {
+  db = d;
+  await restore();
+  homeScreen();
+  $("camera").disabled = $("guide").disabled = $("act").disabled = false;
+})
+  .catch(() => { $("act").disabled = true; say(t("Safari не даёт сохранять данные. Откройте страницу не в приватной вкладке.", "Safari can’t save data. Open this page outside Private Browsing."), true); });
+</script>
+</body>
+</html>
