@@ -4,21 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Запись заезда</title>
+<title>Drift Telemetry</title>
 <style>
-:root { --ink:#171816; --muted:#62635e; --line:#d6d7d1; --bad:#b8261a; }
+:root { --ink:#14181e; --muted:#586170; --line:#dce1ea; --blue:#234dd4; --bad:#b8261a; }
 * { box-sizing:border-box; }
-body { margin:0; color:var(--ink); background:#eeefeb; font:16px/1.4 -apple-system,system-ui,sans-serif; }
+body { margin:0; color:var(--ink); background:#eff2f7; font:16px/1.4 -apple-system,system-ui,sans-serif; }
 @media (max-width:500px) { body { background:white; } }
 body:has([data-camera=true]) { background:#101318; overflow:hidden; }
 main { background:white; max-width:500px; min-height:100vh; min-height:100dvh; margin:auto; display:flex; flex-direction:column;
   padding:calc(8px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left)); }
 header, .pair, #history button { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-header { border-bottom:2px solid; padding-bottom:10px; }
-strong { font-size:24px; font-weight:950; letter-spacing:-1.5px; font-style:italic; }
-strong::before { content:""; display:inline-block; width:19px; height:17px; margin-right:6px; transform:skew(-22deg);
-  background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px); }
-h1 { margin:10px 0; font-size:clamp(34px,10vw,50px); line-height:1.04; letter-spacing:-.05em; }
+header { border-bottom:1px solid var(--line); padding-bottom:8px; }
+strong { display:flex; align-items:center; gap:7px; font-size:19px; font-weight:750; letter-spacing:-.7px; }
+strong svg { width:32px; color:var(--blue); }
+#nav, #dismiss, #example { color:var(--blue); }
+#hint { color:var(--muted); line-height:1.45; }
+#phase { color:var(--blue); }
+main:has(#mode:not([hidden])) #phase { display:none; }
+h1 { margin:10px 0; font-size:clamp(30px,8.5vw,40px); line-height:1.04; letter-spacing:-.05em; }
 p { margin:8px 0; }
 small, .note, dt { color:var(--muted); font-size:14px; }
 small { display:block; font-weight:500; }
@@ -29,42 +32,50 @@ small { display:block; font-weight:500; }
 #time, dd, #history { font-variant-numeric:tabular-nums; }
 button { cursor:pointer; touch-action:manipulation; font-family:inherit; font-weight:600; }
 button { min-height:44px; font-size:16px; border:0; background:none; color:inherit; padding:8px 0; }
-button.main, footer .action { width:100%; min-height:66px; padding:14px; font-size:20px;  border-radius:14px; }
-button.main { background:var(--ink); color:white; }
+button.main, footer .action { width:100%; min-height:66px; padding:14px; font-size:18px; border-radius:10px; }
+button.main { color:white; }
 footer .action { margin-top:10px; border:1.5px solid currentColor; }
 footer .action:active { background:#eee; }
-button.main::after { content:"↗"; float:right; }
-button.stop::after { content:"■"; }
+button.main { background:var(--blue); }
+button.main:active { filter:brightness(.85); }
+button.stop { background:var(--bad); }
+button.stop::before { content:""; display:inline-block; background:white; width:13px; height:13px; margin-right:10px; }
 button:disabled { opacity:.5; }
 dl { display:grid; grid-template-columns:1fr 1fr; margin:16px 0; gap:12px 20px; }
 dl div, #guide, #history button { border-top:1px solid var(--line); padding-top:10px; }
 dd { margin:2px 0 0; font-size:21px; font-weight:650; }
-#guide { text-align:left; padding-block:15px; }
+#guide { display:flex; align-items:center; gap:10px; text-align:left; padding-block:15px; color:var(--blue); }
+#guide::before { content:"?"; width:18px; line-height:18px; border:1.5px solid; border-radius:50%; text-align:center; font-size:14px; }
+#guide::after, #recent::after { content:""; width:7px; height:7px; border:solid currentColor; border-width:1.5px 1.5px 0 0; transform:rotate(45deg); margin:0 4px 0 auto; }
+#recent { display:flex; align-items:center; }
+#guideList { overflow:auto; margin:10px 0; padding:0 0 0 24px; }
+#guideList li::marker { color:var(--blue); font-weight:bold; }
+#guideList p { color:var(--muted); margin:4px 0 16px; }
+#example { border-top:1px solid var(--line); flex:none; }
+#trace { stroke:var(--blue); }
 dialog { width:min(420px,92%); max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
   border:0; border-radius:18px; padding:12px 20px; margin:auto; color:var(--ink); }
 dialog[open] { display:flex; flex-direction:column; }
 dialog .pair { flex:none; }
-dialog [aria-live] { overflow:auto; }
 dialog::backdrop { background:#10131899; }
-dialog h2 { margin:0; font-size:21px; }
+dialog h2 { margin:0; font-size:18px; }
 dialog button { padding:8px; }
-#nextStep { background:var(--ink); color:white; border-radius:10px; padding-inline:16px; }
 body:has(dialog[open]) { overflow:hidden; }
 footer { margin-top:auto; padding-top:18px; text-align:center; }
 footer p { text-align:left; }
 #history button { text-align:left; width:100%; padding:16px 0; }
 #history span:last-child { white-space:nowrap; }
-#period, #mode { display:flex; background:#eeefeb; padding:4px; border-radius:12px; color:#171816; }
-#mode { width:100%; max-width:280px; margin:10px auto; }
+#period, #mode { display:flex; background:#eff2f7; padding:4px; border-radius:12px; color:#171816; }
+#mode { width:100%; margin:18px auto; }
 #period button, #mode button { flex:1; border-radius:9px; }
-#period [aria-pressed=true], #mode [aria-pressed=true] { color:white; background:#171816; }
+#period [aria-pressed=true], #mode [aria-pressed=true] { color:var(--ink); background:white; box-shadow:0 1px 4px #18285026; }
 #saved { font-weight:600; }
 #recent { width:100%; text-align:left; border-top:1px solid var(--line); padding-block:14px; }
 svg { display:block; width:100%; }
-#road { margin:14px 0; }
+#road { margin:auto 0; max-height:172px; }
 #chart { background:repeating-linear-gradient(#dedfd9 0 1px, transparent 1px 33.33%); margin-top:12px; }
-@media (max-height:800px) { #road { height:96px; } #phase { margin-top:14px; } }
-@media (max-height:740px) { #road { display:none !important; } main { padding-block:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom)); } footer { padding-top:4px; } }
+@media (max-height:800px) { #road { height:104px; } #phase { margin-top:14px; } }
+@media (max-height:625px), (orientation:landscape) and (max-height:540px) { #road { display:none !important; } main { padding-block:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom)); } footer { padding-top:4px; } }
 @media (max-height:900px) {
   #phase { margin-top:10px; }
   h1 { margin:6px 0; }
@@ -76,12 +87,12 @@ svg { display:block; width:100%; }
   #mode { margin:4px auto; }
 }
 @media (max-height:740px) {
-  #phase { display:none; }
+  #phase { font-size:11px; }
   #hint, #privacy { font-size:14px; margin:4px 0; }
   button.main { min-height:54px; }
 }
 @media (max-height:640px) {
-  #recent { display:none; }
+  #recent { font-size:14px; }
   h1 { font-size:26px; }
   header { padding-bottom:0; }
   #sensors div { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; }
@@ -103,7 +114,7 @@ main[data-camera=true] {
 #tally { display:flex; align-items:center; gap:12px; min-height:44px; font:bold 18px monospace; }
 #tally::before { content:"STBY"; letter-spacing:.08em; }
 main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
-#tally::after { content:"/// DRIFT"; margin-left:auto; font-style:italic; }
+#tally::after { content:"Drift Telemetry"; margin-left:auto; font:600 13px system-ui; }
 [data-camera=true] #time { position:absolute; top:calc(16px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); font:bold 22px monospace; letter-spacing:0; }
 #vhs { padding:0 14px; font:bold 16px monospace; color:white; background:#10131880; border:1px solid #fff9; border-radius:10px; }
 #vhs[aria-pressed=true] { background:#fff6da; color:#12121e; text-shadow:1px 0 #f04479,-1px 0 #00b6cf; }
@@ -131,7 +142,6 @@ main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
 [data-camera=true] #act.stop::before { border-radius:5px; width:23px; height:23px; }
 @media (orientation:landscape) and (max-height:540px) {
   dialog { width:min(620px,88%); padding-block:4px; }
-  #guideText { margin:2px 0; font-size:15px; }
   main:not([data-camera=true]):has(#mode:not([hidden])) {
     max-width:900px; display:grid; grid-template-columns:1.2fr 1fr; column-gap:18px; align-content:center;
   }
@@ -141,7 +151,7 @@ main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
   #guide { grid-area:3/2; }
   footer { grid-area:4/2/6; }
   #sensors { grid-row:5; }
-  main:has(#mode:not([hidden])):has(#sensors:not([hidden])) header { grid-area:1/2; padding-bottom:0; }
+  #recent { grid-area:4/1; }
   main:has(#mode:not([hidden])):has(#sensors:not([hidden])) #mode { margin-block:0; }
   main[data-camera=true] { padding-right:calc(124px + env(safe-area-inset-right)); }
   [data-camera=true] footer { position:absolute; right:max(14px,env(safe-area-inset-right)); top:50%; transform:translateY(-50%); }
@@ -155,47 +165,55 @@ main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
 <main id="app">
 <video id="source" playsinline muted hidden></video>
 <div id="finder" hidden></div>
-<div id="tally" hidden><button id="vhs" hidden aria-pressed="false" aria-label="Эффект VHS">VHS</button></div>
-<header><strong>DRIFT</strong><button id="nav">История ↗</button></header>
-<div id="phase">Подготовка</div>
-<h1 id="title">Перед заездом</h1>
-<div id="time" hidden>0:00</div>
-<svg id="road" viewBox="0 0 340 142" aria-hidden="true">
-  <defs>
-    <path id="bend" d="M-20 127 C102 127 95 17 197 17 C280 17 274 116 189 116 C111 116 113 29 360 44"/>
-    <pattern id="finish" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0h6v6H0zM6 6h6v6H6z"/></pattern>
-  </defs>
-  <use href="#bend" fill="none" stroke="#ebede6" stroke-width="30"/>
-  <use href="#bend" fill="none" stroke="white" stroke-width="2" stroke-dasharray="7 7"/>
-  <path d="M0 129 C95 120 98 7 203 7 C282 7 280 119 188 119 C116 119 121 32 340 47" fill="none" stroke="currentColor" stroke-width="3"/>
-  <path d="M0 134 C97 125 100 13 203 13 C276 13 274 113 188 113 C124 113 124 38 340 52" fill="none" stroke="currentColor" stroke-width="2"/>
-  <path d="M88 64l20 1-4 19-4-10z"/><path fill="url(#finish)" d="M300 24h18v42h-18z"/>
+<div id="tally" hidden><button id="vhs" hidden aria-pressed="false" aria-label="Эффект VHS" data-label="VHS effect">VHS</button></div>
+<header><strong><svg viewBox="0 0 36 28" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8 2h15C41 2 36 26 17 26H1l4-13h8l-2 6h7c8 0 11-10 3-10H6Z"/></svg>Drift Telemetry</strong><button id="nav"></button></header>
+<div id="phase"></div>
+<svg id="road" viewBox="0 0 360 142" aria-hidden="true">
+  <g fill="none" stroke="#2854e8">
+    <path d="M-5 128Q75 67 196 80M-5 135Q75 72 196 84M-5 79Q91 47 223 73M-5 83Q91 51 223 76" stroke-width="2"/>
+    <path d="M-5 108Q66 60 196 81" stroke-dasharray="6 6"/>
+  </g>
+  <g transform="translate(344 3) scale(-1 1) rotate(6 125 70)" stroke="#14181e" stroke-linejoin="round">
+    <path fill="#14181e" d="M16 91L8 73l11-20 62-5 41-21q32-6 69 1l41 23 13 14 2 23-19 6-188 5Z"/>
+    <path fill="white" stroke-width="2" d="M9 73l12-20 61-5 40-21q32-6 69 1l41 23 13 14-1 19-16 3C227 52 185 50 182 91l-99 4C82 56 40 56 37 94L9 91Z"/>
+    <path fill="#14181e" d="M89 49l36-19 28-1-8 20Zm61 0 7-20 26 2 22 17Zm41-17 35 19-15-2Z"/>
+    <path fill="none" d="M12 69l158-12 72 5M91 52l-3 27 5 9 59-3 14-28M142 62h11M21 57l36-3-18 6-23 3M5 92l31 3m46-4 101-5"/>
+    <path fill="#14181e" d="M9 78h22l-5 8H8Zm191-35h47v4h-47Zm22 3h4v11h-4Z"/>
+    <path fill="#2854e8" stroke="none" d="M96 70l42-3-10 13-34 2zm46-3 9-1-10 13h-8z"/>
+    <g id="wheel" transform="translate(60 91)">
+      <circle r="20" fill="#14181e"/><circle r="13" fill="white"/><circle r="9" fill="#14181e"/>
+      <path stroke="white" stroke-width="2" d="M0-12V12M-11-6 11 6M-11 6 11-6"/>
+    </g>
+    <use href="#wheel" x="145" y="-4"/>
+  </g>
 </svg>
-<p id="hint" role="status">Закрепите телефон в машине. Разрешите доступ к движению и геопозиции.</p>
+<h1 id="title"></h1>
+<div id="time" hidden>0:00</div>
+<p id="hint" role="status"></p>
 <p id="warn" role="alert"></p>
-<div id="mode" role="group" aria-label="Режим записи">
-<button id="ride" aria-pressed="true">Заезд</button>
-<button id="camera" aria-pressed="false" disabled>Видео</button>
+<div id="mode" role="group" aria-label="Режим записи" data-label="Recording mode">
+<button id="ride" aria-pressed="true" data-en="Sensors">Датчики</button>
+<button id="camera" aria-pressed="false" disabled data-en="Video">Видео</button>
 </div>
-<canvas id="frame" hidden aria-label="Кадр с камеры"></canvas>
+<canvas id="frame" hidden aria-label="Кадр с камеры" data-label="Camera frame"></canvas>
 <video id="playback" playsinline controls hidden></video>
 <dl id="sensors" hidden>
-<div><dt>Гироскоп, Гц</dt><dd id="mhz">нет</dd></div>
-<div><dt>GPS, Гц</dt><dd id="ghz">нет</dd></div>
-<div><dt>Точность GPS</dt><dd id="acc">нет</dd></div>
-<div><dt>Скорость</dt><dd id="spd">нет</dd></div>
-<div><dt>Экран не гаснет</dt><dd id="lock">нет</dd></div>
+<div><dt data-en="Gyroscope, Hz">Гироскоп, Гц</dt><dd id="mhz">…</dd></div>
+<div><dt data-en="GPS, Hz">GPS, Гц</dt><dd id="ghz">…</dd></div>
+<div><dt data-en="GPS accuracy">Точность GPS</dt><dd id="acc">…</dd></div>
+<div><dt data-en="Speed">Скорость</dt><dd id="spd">…</dd></div>
+<div><dt data-en="Screen stays on">Экран не гаснет</dt><dd id="lock">…</dd></div>
 </dl>
 <section id="result" hidden>
-<p id="saved" hidden>✓ Заезд сохранён в истории</p>
+<p id="saved" hidden data-en="Run saved to history">Заезд сохранён в истории</p>
 <dl>
-<div><dt>Время записи</dt><dd id="duration"></dd></div>
-<div><dt>Пик скорости</dt><dd id="peak"></dd></div>
+<div><dt data-en="Duration">Время записи</dt><dd id="duration"></dd></div>
+<div><dt data-en="Top speed">Пик скорости</dt><dd id="peak"></dd></div>
 </dl>
 <small id="comparison"></small>
 <div id="plot">
-<p>Скорость по GPS, км/ч</p>
-<svg id="chart" viewBox="0 0 320 108" role="img" aria-label="Скорость за время записи">
+<p data-en="GPS speed, km/h">Скорость по GPS, км/ч</p>
+<svg id="chart" viewBox="0 0 320 108" role="img" aria-label="Скорость за время записи" data-label="Speed over time">
 <path id="trace" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 <div class="pair"><small>0:00</small><small id="finishTime"></small></div>
@@ -203,32 +221,49 @@ main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
 </section>
 <section id="library" hidden>
 <div id="period">
-<button id="all" aria-pressed="true">Всё время</button>
-<button id="month" aria-pressed="false">30 дней</button>
+<button id="all" aria-pressed="true" data-en="All time">Всё время</button>
+<button id="month" aria-pressed="false" data-en="30 days">30 дней</button>
 </div>
-<dl><div><dt>Заездов</dt><dd id="count"></dd></div>
-<div><dt>Пик скорости</dt><dd id="best"></dd></div></dl>
+<dl><div><dt data-en="Runs">Заездов</dt><dd id="count"></dd></div>
+<div><dt data-en="Top speed">Пик скорости</dt><dd id="best"></dd></div></dl>
 </section>
 <section id="history" hidden></section>
 <button id="recent" hidden></button>
-<button id="guide" aria-haspopup="dialog" disabled>Как записать заезд</button>
-<small id="cameraNote" hidden>Скорость и время в кадре · Без звука · До 96 МБ</small>
+<button id="guide" aria-haspopup="dialog" disabled data-en="How to record a run">Как записать заезд</button>
+<small id="cameraNote" hidden data-en="Speed and time in frame · Silent · Up to 96 MB">Скорость и время в кадре · Без звука · До 96 МБ</small>
 <footer>
-<p class="note" id="privacy">Заезд хранится на телефоне без координат. Экран не записывается. Не трогайте телефон на ходу.</p>
-<button id="act" class="main" disabled>Включить датчики</button>
-<button id="movie" class="action" hidden>Сохранить видео</button>
-<button id="share" class="action" hidden>Сохранить запись</button>
-<button id="drop" class="action" hidden>Удалить запись</button>
+<p class="note" id="privacy" data-en="Data stays on this phone. Coordinates and screen content aren’t recorded. Don’t use your phone while driving.">Данные остаются на телефоне. Координаты и экран не записываем. Не трогайте телефон на ходу.</p>
+<button id="act" class="main" disabled></button>
+<button id="movie" class="action" hidden data-en="Save video">Сохранить видео</button>
+<button id="share" class="action" hidden data-en="Save recording">Сохранить запись</button>
+<button id="drop" class="action" hidden data-en="Delete recording">Удалить запись</button>
 </footer>
 </main>
-<dialog id="instructions" aria-labelledby="guideTitle" aria-describedby="guideText">
-<div class="pair"><small id="progress"></small><button id="dismiss">Закрыть</button></div>
-<div aria-live="polite"><h2 id="guideTitle"></h2><p id="guideText"></p></div>
-<div class="pair"><button id="backStep">Назад</button><button id="nextStep">Далее</button></div>
+<dialog id="instructions" aria-labelledby="guideTitle">
+<div class="pair"><h2 id="guideTitle" data-en="Quick start">Как записать заезд</h2><button id="dismiss" data-en="Close">Закрыть</button></div>
+<ol id="guideList" tabindex="0">
+<li><b data-en="Mount your phone">Закрепите телефон</b>
+<p data-en="Park on level ground. Secure the phone so it won’t shake. Choose Video to check the frame or Sensors to keep the camera off.">Остановитесь на ровном месте. Закрепите телефон так, чтобы он не качался. Для съёмки выберите «Видео» и проверьте кадр. В режиме «Датчики» камера выключена.</p></li>
+<li><b data-en="Enable sensors">Включите датчики</b>
+<p data-en="Allow motion and location access. Stay still for two seconds to measure phone tilt and gyroscope drift.">Разрешите доступ к движению и геопозиции. Две секунды покоя нужны, чтобы измерить наклон телефона и показания гироскопа без движения.</p></li>
+<li><b data-en="Start recording">Начните запись</b>
+<p data-en="Wait for “Ready to record” and tap “Start recording” before moving. Without GPS speed, skipping the check may prevent drift analysis.">Дождитесь надписи «Можно записывать». Нажмите «Начать запись» до движения. Если GPS не передаёт скорость, можно пропустить проверку, но разбор заноса может не получиться.</p></li>
+<li><b data-en="Finish the run">Завершите заезд</b>
+<p data-en="Keep the page open. Tap Stop once parked. In History you can review speed, share data and save the video.">Оставьте страницу открытой. После полной остановки нажмите «Остановить». В истории можно посмотреть скорость, отправить запись и сохранить видео.</p></li>
+</ol>
+<button id="example" data-en="View sample run">Посмотреть пример заезда</button>
 </dialog>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
+const language = (navigator.languages?.length ? navigator.languages : [navigator.language])
+  .map(tag => tag?.split("-")[0].toLowerCase()).find(code => code === "ru" || code === "en") || "en";
+const t = (ru, en) => language === "ru" ? ru : en;
+document.documentElement.lang = language;
+if (language === "en") {
+  for (const el of document.querySelectorAll("[data-en]")) el.textContent = el.dataset.en;
+  for (const el of document.querySelectorAll("[data-label]")) el.setAttribute("aria-label", el.dataset.label);
+}
 const HEADER = "# drift-recorder v1; время в мс от 1970\n" +
   "# m,t,ax_g,ay_g,az_g,ax,ay,az,rot_alpha,rot_beta,rot_gamma,interval\n" +
   "# o,t,alpha,beta,gamma,compass,compass_acc\n" +
@@ -253,15 +288,15 @@ function row(...v) {
 function preparationIssue() {
   const motion = preparation.filter(v => v[0] === "m");
   const gps = preparation.filter(v => v[0] === "g" && Number.isFinite(v[6]) && v[6] >= 0);
-  if (!motion.length || now() - motion.at(-1)[1] > 500) return "Ждём гироскоп. Проверьте доступ к движению.";
-  if (!gps.length || now() - gps.at(-1)[1] > 1500) return "Ждём скорость GPS. Проверьте доступ к геопозиции.";
-  if (gps.some(v => v[6] >= 0.5)) return "Остановитесь на ровном месте.";
+  if (!motion.length || now() - motion.at(-1)[1] > 500) return t("Ждём гироскоп. Проверьте доступ к движению.", "Waiting for the gyroscope. Check motion access.");
+  if (!gps.length || now() - gps.at(-1)[1] > 1500) return t("Ждём скорость GPS. Проверьте доступ к геопозиции.", "Waiting for GPS speed. Check location access.");
+  if (gps.some(v => v[6] >= 0.5)) return t("Остановитесь на ровном месте.", "Stop on level ground.");
   const start = motion[0][1], end = motion.at(-1)[1];
   if (end - start < 2000 || motion.some((v,i) => i && v[1] - motion[i-1][1] > 500))
-    return "Стойте на месте. Нужно 2 секунды покоя.";
+    return t("Стойте на месте. Нужно 2 секунды покоя.", "Stay still for 2 seconds.");
   if (gps.length < 2 || gps[0][1] > start + 1000 || gps.at(-1)[1] < end - 1000 ||
       gps.some((v,i) => i && (v[1] <= gps[i-1][1] || v[1] - gps[i-1][1] > 1500)))
-    return "Ждём устойчивый сигнал GPS. Не двигайтесь.";
+    return t("Ждём устойчивый сигнал GPS. Не двигайтесь.", "Waiting for a stable GPS signal. Stay still.");
   function spread(first) {
     let variance = 0;
     for (let k = first; k < first + 3; k++) {
@@ -271,18 +306,18 @@ function preparationIssue() {
     }
     return Math.sqrt(variance);
   }
-  if (spread(2) >= 0.3 || spread(8) >= 1) return "Телефон двигается. Проверьте крепление.";
+  if (spread(2) >= 0.3 || spread(8) >= 1) return t("Телефон двигается. Проверьте крепление.", "The phone is moving. Check the mount.");
   return "";
 }
 
 function showPreparation() {
   const issue = preparationIssue();
-  const title = issue ? "Проверка датчиков" : "Можно записывать";
+  const title = issue ? t("Проверка датчиков", "Checking sensors") : t("Можно записывать", "Ready to record");
   if ($("title").textContent !== title) {
     $("title").textContent = title;
-    $("act").textContent = issue ? "Начать без проверки" : "Начать запись";
+    $("act").textContent = issue ? t("Начать без проверки", "Skip check and start") : t("Начать запись", "Start recording");
   }
-  const text = issue || "Данные покоя получены. Начните запись до движения.";
+  const text = issue || t("Данные покоя получены. Начните запись до движения.", "Check complete. Start recording before moving.");
   if ($("hint").textContent !== text) say(text);
 }
 const tick = k => { const t = performance.now(); seen[k].push(t); while (seen[k][0] < t - 5000) seen[k].shift(); };
@@ -348,9 +383,9 @@ async function keepAwake() {
 function say(text, bad) { $("hint").textContent = text; $("hint").className = bad ? "bad" : ""; }
 
 async function enable() {
-  if (!navigator.geolocation) return say("Браузер не даёт доступ к GPS.", true);
-  if (!window.isSecureContext) return say("Страница открыта без HTTPS, Safari не даст датчики.", true);
-  if (!window.DeviceMotionEvent) return say("В этом браузере нет доступа к датчикам движения.", true);
+  if (!navigator.geolocation) return say(t("Браузер не даёт доступ к GPS.", "GPS is unavailable in this browser."), true);
+  if (!window.isSecureContext) return say(t("Страница открыта без HTTPS, Safari не даст датчики.", "Open the page over HTTPS to use sensors in Safari."), true);
+  if (!window.DeviceMotionEvent) return say(t("В этом браузере нет доступа к датчикам движения.", "Motion sensors are unavailable in this browser."), true);
   // Оба запроса уходят до первого await: iOS принимает их только прямо из нажатия.
   $("camera").disabled = $("act").disabled = $("nav").disabled = $("guide").disabled = true;
   try {
@@ -358,7 +393,7 @@ async function enable() {
       .map(E => E && E.requestPermission ? E.requestPermission() : "granted");
     if ((await Promise.all(ask)).some(x => x !== "granted")) throw new Error("denied");
   } catch (err) {
-    return say("Нет доступа к движению. Полностью закройте Safari, откройте страницу снова и нажмите «Разрешить».", true);
+    return say(t("Нет доступа к движению. Полностью закройте Safari, откройте страницу снова и нажмите «Разрешить».", "Motion access denied. Quit Safari, reopen the page and tap Allow."), true);
   } finally {
     $("camera").disabled = $("act").disabled = $("nav").disabled = $("guide").disabled = false;
   }
@@ -367,49 +402,22 @@ async function enable() {
   state = "ready";
   homeScreen();
   navigator.geolocation.watchPosition(onFix, e => {
-    if (e.code === 1) $("warn").textContent = "Нет доступа к геопозиции. Разрешите её для Safari в настройках iPhone, включив точную геопозицию.";
+    if (e.code === 1) $("warn").textContent = t("Нет доступа к геопозиции. Разрешите её для Safari в настройках iPhone, включив точную геопозицию.", "Allow Safari to use Precise Location in your iPhone settings.");
   }, { enableHighAccuracy: true, maximumAge: 0 });
   await keepAwake();
 }
 const guide = $("instructions");
-const steps = [
-  ["Закрепите телефон", "Остановитесь на ровном месте. Закрепите телефон так, чтобы он не качался. Для съёмки выберите «Видео» и проверьте кадр. В режиме «Заезд» камера выключена."],
-  ["Зачем стоять на месте?", "Нажмите «Включить датчики». Разрешите доступ к движению и геопозиции. Нужны две секунды покоя, чтобы определить наклон телефона и узнать, что показывает гироскоп без движения."],
-  ["Когда начинать запись", "Дождитесь надписи «Можно записывать». Нажмите «Начать запись» до движения. Если GPS не передаёт скорость, запись можно начать без проверки, но разбор заноса может не получиться."],
-  ["Как закончить заезд", "Оставьте страницу открытой. После полной остановки нажмите «Остановить». В истории можно посмотреть скорость, отправить запись и сохранить видео."]
-];
-let step = 0, swipe = null;
-function showStep(index) {
-  step = index;
-  $("progress").textContent = (step + 1) + " / " + steps.length;
-  [$("guideTitle").textContent, $("guideText").textContent] = steps[step];
-  $("backStep").disabled = !step;
-  $("nextStep").textContent = step === steps.length - 1 ? "Пример заезда" : "Далее";
-  $("guideText").parentElement.scrollTop = 0;
-}
-function openGuide() {
+
+$("guide").onclick = () => {
   if (source.srcObject || $("guide").hidden || $("guide").disabled || guide.open) return;
-  showStep(0);
   guide.showModal();
-}
-$("guide").onclick = openGuide;
+  $("guideList").scrollTop = 0;
+};
 $("dismiss").onclick = () => guide.close();
-$("backStep").onclick = () => showStep(step-1);
-$("nextStep").onclick = () => {
-  if (step < steps.length-1) return showStep(step+1);
+$("example").onclick = () => {
   guide.close();
   showExample();
 };
-document.addEventListener("touchstart", e => {
-  const t = e.touches[0];
-  swipe = e.touches.length === 1 && t.clientX > 32 && !$("guide").hidden && !guide.open ? t : null;
-}, {passive:true});
-document.addEventListener("touchend", e => {
-  if (!swipe) return;
-  const t = e.changedTouches[0], dx = t.clientX - swipe.clientX, dy = t.clientY - swipe.clientY;
-  swipe = null;
-  if (dx > 72 && dx > 2*Math.abs(dy)) openGuide();
-}, {passive:true});
 let tape = false;
 function setTape(enabled) {
   tape = enabled;
@@ -460,17 +468,17 @@ function drawFrame() {
   ctx.save();
   ctx.globalAlpha = .85;
   ctx.font = "italic 900 22px sans-serif";
-  label("/// DRIFT",26,y);
+  label("Drift Telemetry",26,y);
   if (tape) {
     ctx.font = "bold 16px monospace";
-    label("峠 / SP",138,y);
+    label("峠 / SP",26,y-28);
   }
   ctx.restore();
   ctx.textAlign = "right";
   label(live ? duration(performance.now()-startedAt) : "0:00",x,43);
   const v = rate("g") && lastFix && Number.isFinite(lastFix.speed) && lastFix.speed >= 0
     ? Math.round(lastFix.speed * 3.6) : "--";
-  label(v + " km/h",x,y);
+  label(v + t(" км/ч", " km/h"),x,y);
   ctx.restore();
 }
 
@@ -492,11 +500,11 @@ function closeCamera() {
 
 function interruptCamera() {
   if (recorder) {
-    videoIssue = "Видео прервалось.";
-    $("phase").textContent = "Только датчики";
+    videoIssue = t("Видео прервалось.", "Video interrupted.");
+    $("phase").textContent = t("Только датчики", "Sensors only");
     if (recorder.state === "recording") recorder.stop();
-  } else videoIssue = "Камера выключена. Включите её снова перед стартом.";
-  $("warn").textContent = recorder ? videoIssue + " Датчики продолжают запись." : videoIssue;
+  } else videoIssue = t("Камера выключена. Включите её снова перед стартом.", "Camera off. Turn it back on before starting.");
+  $("warn").textContent = recorder ? videoIssue + t(" Датчики продолжают запись.", " Sensor recording continues.") : videoIssue;
   closeCamera();
 }
 
@@ -521,7 +529,7 @@ $("camera").onclick = async () => {
     showCamera(true);
   } catch {
     closeCamera();
-    $("warn").textContent = "Камера недоступна. Проверьте разрешение или запишите только датчики.";
+    $("warn").textContent = t("Камера недоступна. Проверьте разрешение или запишите только датчики.", "Camera unavailable. Check permissions or record sensors only.");
   } finally {
     $("ride").disabled = $("act").disabled = $("camera").disabled = $("nav").disabled = $("guide").disabled = false;
   }
@@ -546,7 +554,7 @@ function startVideo() {
       r.onstop = () => {
         stream.getTracks().forEach(track => track.stop());
         if (!bytes) {
-          videoIssue = "Камера не записала видео.";
+          videoIssue = t("Камера не записала видео.", "No video was recorded.");
           return resolve(null);
         }
         const type = chunks[0].type || r.mimeType;
@@ -561,7 +569,7 @@ function startVideo() {
     stream?.getTracks().forEach(track => track.stop());
     videoDone = null;
     closeCamera();
-    $("warn").textContent = "Не удалось начать видео. Повторите попытку или начните без камеры.";
+    $("warn").textContent = t("Не удалось начать видео. Повторите попытку или начните без камеры.", "Couldn’t start video. Try again or record without the camera.");
     return false;
   }
 }
@@ -576,19 +584,19 @@ function stopVideo() {
 
 async function begin() {
   const issue = preparationIssue();
-  if (issue && !confirm(issue + " Без проверки разбор заноса может не получиться. Начать запись?")) return;
+  if (issue && !confirm(issue + t(" Без проверки разбор заноса может не получиться. Начать запись?", " Skipping the check may prevent drift analysis. Start recording?"))) return;
   videoIssue = "";
   if (source.srcObject && !startVideo()) return;
   run = Date.now(); startedAt = performance.now(); buf = []; file = null; state = "rec";
   row("e", now(), "start"); row("e", now(), "ua " + navigator.userAgent.replace(/,/g, " "));
   if (!issue) for (const sample of preparation) row(...sample);
-  screen("rec", recorder ? "Видео и датчики" : "Идёт запись", "Замер");
+  screen("rec", recorder ? t("Видео и датчики", "Video and sensors") : t("Идёт запись", "Recording"), t("Замер", "Live data"));
   $("time").textContent = "0:00";
   if (recorder) {
     drawFrame();
     drawing = setInterval(drawFrame, 1000/24);
   }
-  say("Не сворачивайте страницу до остановки.");
+  say(t("Не сворачивайте страницу до остановки.", "Keep this page open until you stop."));
   if (!lock) await keepAwake();
 }
 async function end() {
@@ -604,7 +612,7 @@ async function end() {
         await tx("readwrite", s => s.add({ run, text:"", video }));
         videoDone = null;
       }
-      catch { videoIssue = "Видео доступно только до ухода с этой страницы. Сохраните его сейчас."; }
+      catch { videoIssue = t("Видео доступно только до ухода с этой страницы. Сохраните его сейчас.", "Save the video now. It will be lost when you leave this page."); }
     }
     await restore();
     const item = runs.find(r => r.id === run);
@@ -614,8 +622,8 @@ async function end() {
     videoDone = null;
     if (videoIssue) $("warn").textContent += " " + videoIssue;
   } catch {
-    $("act").textContent = "Повторить сохранение";
-    say("Не удалось сохранить запись. Проверьте свободное место.", true);
+    $("act").textContent = t("Повторить сохранение", "Retry saving");
+    say(t("Не удалось сохранить запись. Проверьте свободное место.", "Couldn’t save the run. Check available storage."), true);
   } finally { $("act").disabled = false; }
 }
 $("share").onclick = () => exportFile(file);
@@ -626,14 +634,14 @@ async function exportFile(file) {
     if (file.type.startsWith("video/") && location.origin + location.pathname === url &&
         navigator.canShare({ ...data, url })) data.url = url;
     try { await navigator.share(data); }
-    catch (err) { if (err.name !== "AbortError") say("Не удалось сохранить: " + err.message, true); }
+    catch (err) { if (err.name !== "AbortError") say(t("Не удалось сохранить: ", "Couldn’t save: ") + err.message, true); }
     return;
   }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
 $("drop").onclick = async () => {
-  if (!confirm("Удалить эту запись с телефона? Вернуть её будет нельзя.")) return;
+  if (!confirm(t("Удалить эту запись с телефона? Вернуть её будет нельзя.", "Delete this run from your phone? This cannot be undone."))) return;
   const gone = run;
   $("drop").disabled = $("act").disabled = $("nav").disabled = true;
   try {
@@ -645,15 +653,15 @@ $("drop").onclick = async () => {
     await restore();
     showHistory();
   } catch {
-    say("Не удалось обновить историю. Перезагрузите страницу.", true);
+    say(t("Не удалось обновить историю. Перезагрузите страницу.", "Couldn’t refresh history. Reload the page."), true);
   } finally {
     $("drop").disabled = $("act").disabled = $("nav").disabled = false;
   }
 };
 let runs = [];
 const duration = ms => Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0");
-const stamp = id => new Date(id).toLocaleString("ru", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" });
-const speed = v => v == null ? "Нет данных" : v + " км/ч";
+const stamp = id => new Date(id).toLocaleString(language, { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" });
+const speed = v => v == null ? t("Нет данных", "No data") : v + t(" км/ч", " km/h");
 
 function summarize(item, text) {
   for (const line of text.split("\n")) {
@@ -706,15 +714,15 @@ function screen(view, phase, title, stored = false) {
   $("nav").disabled = rec;
   $("nav").hidden = rec;
   const libraryLink = home || stored;
-  $("nav").textContent = libraryLink ? "История" + (runs.length ? " · " + runs.length : " ↗") : "К старту ↗";
+  $("nav").textContent = libraryLink ? t("История", "History") + (runs.length ? " · " + runs.length : "") : t("К старту", "Home");
   $("nav").onclick = libraryLink ? showHistory : homeScreen;
   $("mode").hidden = !home;
-  $("guide").hidden = !home || state === "ready";
+  $("guide").hidden = !home;
   $("library").hidden = $("history").hidden = view !== "history";
   $("saved").hidden = !stored;
   $("recent").hidden = !home || state === "ready" || !runs.length;
   if (!$("recent").hidden) {
-    $("recent").textContent = "Последний заезд · " + stamp(runs[0].id) + " ↗";
+    $("recent").textContent = t("Последний заезд · ", "Last run · ") + stamp(runs[0].id);
     $("recent").onclick = () => openRun(runs[0]);
   }
   $("sensors").hidden = !(rec || home && state === "ready");
@@ -723,7 +731,7 @@ function screen(view, phase, title, stored = false) {
   $("privacy").hidden = !home;
   $("warn").textContent = "";
   say("");
-  $("act").textContent = rec ? "Остановить" : home ? (state === "ready" ? "Начать запись" : "Включить датчики") : "Новый заезд";
+  $("act").textContent = rec ? t("Остановить", "Stop") : home ? (state === "ready" ? t("Начать запись", "Start recording") : t("Включить датчики", "Enable sensors")) : t("Новый заезд", "New run");
   $("act").className = rec ? "main stop" : "main";
   $("act").onclick = home ? (state === "ready" ? begin : enable) : rec ? end : homeScreen;
   window.scrollTo(0,0);
@@ -731,9 +739,9 @@ function screen(view, phase, title, stored = false) {
 
 function homeScreen() {
   file = null;
-  screen("home", "Подготовка", "Перед заездом");
+  screen("home", t("Подготовка", "Setup"), t("Новый заезд", "New run"));
   if (state === "ready") showPreparation();
-  else say("Закрепите телефон на ровной стоянке. Включите датчики и дождитесь проверки до начала движения.");
+  else say(t("Остановитесь на ровном месте. Закрепите телефон и разрешите доступ к движению и геопозиции.", "Park on level ground and mount your phone. Allow motion and location access when prompted."));
 }
 
 let recentOnly = false;
@@ -742,7 +750,7 @@ $("month").onclick = () => { recentOnly = true; showHistory(); };
 
 function showHistory() {
   file = null;
-  screen("history", "На телефоне", "История");
+  screen("history", t("На телефоне", "On this phone"), t("История", "History"));
   $("history").replaceChildren();
   const cutoff = Date.now() - 30 * 86400000;
   const list = recentOnly ? runs.filter(item => item.id >= cutoff) : runs;
@@ -750,15 +758,15 @@ function showHistory() {
   $("month").setAttribute("aria-pressed", String(recentOnly));
   $("count").textContent = String(list.length);
   const peaks = list.filter(item => item.complete && item.peak != null).map(item => item.peak);
-  $("best").textContent = peaks.length ? speed(Math.max(...peaks)) : "Нет данных";
-  if (!list.length) say(runs.length ? "За последние 30 дней заездов не было." : "Здесь появятся записи после первого заезда.");
+  $("best").textContent = peaks.length ? speed(Math.max(...peaks)) : t("Нет данных", "No data");
+  if (!list.length) say(runs.length ? t("За последние 30 дней заездов не было.", "No runs in the last 30 days.") : t("Здесь появятся записи после первого заезда.", "Your first run will appear here."));
   for (const item of list) {
     const button = document.createElement("button");
     const label = document.createElement("span"), detail = document.createElement("small"), time = document.createElement("span");
     label.textContent = stamp(item.id);
-    detail.textContent = (item.video ? "▶ Видео · " : "") + (item.complete ? speed(item.peak) : "Запись прервана");
+    detail.textContent = (item.video ? t("Видео · ", "Video · ") : "") + (item.complete ? speed(item.peak) : t("Запись прервана", "Recording interrupted"));
     label.append(detail);
-    time.textContent = duration(item.ms) + " ↗";
+    time.textContent = duration(item.ms) + "";
     button.append(label, time);
     button.onclick = () => openRun(item);
     $("history").append(button);
@@ -772,7 +780,7 @@ function openRun(item) {
 }
 
 function review(item, prev) {
-  screen("result", item.id ? stamp(item.id) : "Пример · вымышленные данные", "Итоги заезда", !!item.id);
+  screen("result", item.id ? stamp(item.id) : t("Пример · вымышленные данные", "Sample run · simulated data"), t("Итоги заезда", "Run summary"), !!item.id);
   if (item.id) {
     $("share").disabled = true;
     build(item.id).then(csv => {
@@ -780,7 +788,7 @@ function review(item, prev) {
       file = csv;
       $("share").disabled = false;
     }).catch(() => {
-      if (run === item.id && !$("result").hidden) $("warn").textContent += " Не удалось подготовить файл.";
+      if (run === item.id && !$("result").hidden) $("warn").textContent += t(" Не удалось подготовить файл.", " Couldn’t prepare the file.");
     });
   }
   if (item.video) {
@@ -792,7 +800,7 @@ function review(item, prev) {
   $("peak").textContent = speed(item.peak);
   const delta = item.peak - prev?.peak;
   $("comparison").textContent = Number.isFinite(delta) && item.complete && prev.complete ?
-    "Изменение пика скорости с прошлого заезда " + (delta > 0 ? "+" : "") + delta + " км/ч" : "";
+    t("Пик скорости к прошлому заезду ", "Peak speed vs. previous run ") + (delta > 0 ? "+" : "") + delta + t(" км/ч", " km/h") : "";
   let last = -Infinity;
   $("trace").setAttribute("d", item.points.map(([t,v]) => {
     const move = t - last > 3000 || t < last;
@@ -800,9 +808,9 @@ function review(item, prev) {
     return (move ? "M" : "L") + (2 + 316*t/(item.ms || 1)) + " " + (104 - 100*v/(item.peak || 1)) + (move ? "h0" : "");
   }).join(""));
   $("plot").hidden = !item.points.length;
-  if (!item.points.length) say("GPS не передал скорость.");
-  $("warn").textContent = [!item.complete && "Запись прервана.", item.gap && "Safari сворачивали. Возможны пропуски.",
-    item.legacy && "В старом файле есть координаты."].filter(Boolean).join(" ");
+  if (!item.points.length) say(t("GPS не передал скорость.", "GPS speed unavailable."));
+  $("warn").textContent = [!item.complete && t("Запись прервана.", "Recording interrupted."), item.gap && t("Safari сворачивали. Возможны пропуски.", "Safari was in the background. Some data may be missing."),
+    item.legacy && t("В старом файле есть координаты.", "This older file contains location data.")].filter(Boolean).join(" ");
 }
 
 function showExample() {
@@ -818,26 +826,26 @@ document.addEventListener("visibilitychange", async () => {
     if (source.srcObject) interruptCamera();
     return flush();
   }
-  if (state === "rec") $("warn").textContent = "Safari сворачивали: в записи есть пропуск.";
+  if (state === "rec") $("warn").textContent = t("Safari сворачивали: в записи есть пропуск.", "Safari was in the background. Recording has a gap.");
   if (state !== "idle") await keepAwake();
 });
 setInterval(() => { if (state === "rec") flush(); }, 2000);
 setInterval(() => {
   if (state === "idle") return;
   const m = rate("m"), g = rate("g");
-  $("mhz").textContent = m ? m.toFixed(0) : "нет";
-  $("ghz").textContent = g ? g.toFixed(1).replace(".", ",") : "нет";
-  $("acc").textContent = g && lastFix ? `±${lastFix.accuracy.toFixed(0)} м` : "нет";
-  $("spd").textContent = g && lastFix && lastFix.speed !== null && lastFix.speed >= 0 ? `${(lastFix.speed * 3.6).toFixed(0)} км/ч` : "··· км/ч";
-  $("lock").textContent = lock ? "да" : "нет";
+  $("mhz").textContent = m ? m.toFixed(0) : t("нет", "No");
+  $("ghz").textContent = g ? g.toFixed(1).replace(".", t(",", ".")) : t("нет", "No");
+  $("acc").textContent = g && lastFix ? `±${lastFix.accuracy.toFixed(0)} ${t("м", "m")}` : t("нет", "No");
+  $("spd").textContent = g && lastFix && lastFix.speed !== null && lastFix.speed >= 0 ? `${(lastFix.speed * 3.6).toFixed(0)}${t(" км/ч", " km/h")}` : t("··· км/ч", "··· km/h");
+  $("lock").textContent = lock ? t("да", "Yes") : t("нет", "No");
   if (state === "ready" && !$("mode").hidden) return showPreparation();
   if (state !== "rec") return;
   const s = Math.floor((performance.now() - startedAt) / 1000);
   $("time").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  if (writeError) say("Не удаётся записать на телефон. Проверьте свободную память.", true);
-  else if (!m) say("Гироскоп молчит, запись неполная.", true);
-  else if (!g) say("Нет сигнала GPS, запись неполная.", true);
-  else say("Не сворачивайте страницу до остановки.");
+  if (writeError) say(t("Не удаётся записать на телефон. Проверьте свободную память.", "Can’t write to this phone. Check available storage."), true);
+  else if (!m) say(t("Гироскоп молчит, запись неполная.", "Gyroscope unavailable. Recording is incomplete."), true);
+  else if (!g) say(t("Нет сигнала GPS, запись неполная.", "GPS signal lost. Recording is incomplete."), true);
+  else say(t("Не сворачивайте страницу до остановки.", "Keep this page open until you stop."));
 
 }, 250);
 openDb().then(async d => {
@@ -846,7 +854,7 @@ openDb().then(async d => {
   homeScreen();
   $("camera").disabled = $("guide").disabled = $("act").disabled = false;
 })
-  .catch(() => { $("act").disabled = true; say("Safari не даёт сохранять данные. Откройте страницу не в приватной вкладке.", true); });
+  .catch(() => { $("act").disabled = true; say(t("Safari не даёт сохранять данные. Откройте страницу не в приватной вкладке.", "Safari can’t save data. Open this page outside Private Browsing."), true); });
 </script>
 </body>
 </html>
