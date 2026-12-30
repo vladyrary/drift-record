@@ -6,25 +6,22 @@
 <meta name="robots" content="noindex">
 <title>Drift Telemetry</title>
 <style>
-:root { --paper:#faf5eb; --ink:#232523; --muted:#565550; --line:#d6cdbd; --accent:#b93713; --bad:#a11416; }
+:root { --ink:#14181e; --muted:#586170; --line:#dce1ea; --blue:#234dd4; --bad:#b8261a; }
 * { box-sizing:border-box; }
-body { margin:0; color:var(--ink); background:#e5ded2; font:16px/1.4 Arial,sans-serif; }
-@media (max-width:500px) { body { background:var(--paper); } }
+body { margin:0; color:var(--ink); background:#eff2f7; font:16px/1.4 -apple-system,system-ui,sans-serif; }
+@media (max-width:500px) { body { background:white; } }
 body:has([data-camera=true]) { background:#101318; overflow:hidden; }
-main { background:var(--paper); max-width:500px; min-height:100vh; min-height:100dvh; margin:auto; display:flex; flex-direction:column;
-  --gutter:max(clamp(16px,5.8vw,22px),env(safe-area-inset-left),env(safe-area-inset-right));
-  padding:calc(8px + env(safe-area-inset-top)) var(--gutter) calc(12px + env(safe-area-inset-bottom)); }
+main { background:white; max-width:500px; min-height:100vh; min-height:100dvh; margin:auto; display:flex; flex-direction:column;
+  padding:calc(8px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left)); }
 header, .pair, #history button { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 header { border-bottom:1px solid var(--line); padding-bottom:8px; }
-strong { display:flex; align-items:center; gap:7px; font-size:18px; font-style:italic; font-weight:700; letter-spacing:-.7px; }
-strong svg { width:21px; color:var(--accent); }
-#nav { font-size:15px; font-weight:400; }
-#dismiss, #example { color:var(--accent); }
+strong { display:flex; align-items:center; gap:7px; font-size:19px; font-weight:750; letter-spacing:-.7px; }
+strong svg { width:32px; color:var(--blue); }
+#nav, #dismiss, #example { color:var(--blue); }
 #hint { color:var(--muted); line-height:1.45; }
-#phase { color:var(--accent); }
+#phase { color:var(--blue); }
 main:has(#mode:not([hidden])) #phase { display:none; }
-h1 { margin:10px 0; font:bold clamp(28px,8vw,36px)/1.04 "Arial Narrow","Liberation Sans Narrow",Arial,sans-serif; letter-spacing:-.035em; text-transform:uppercase; }
-main:has(#road:not([hidden])) h1 { font-size:clamp(32px,10.6vw,46px); }
+h1 { margin:10px 0; font-size:clamp(30px,8.5vw,40px); line-height:1.04; letter-spacing:-.05em; }
 p { margin:8px 0; }
 small, .note, dt { color:var(--muted); font-size:14px; }
 small { display:block; font-weight:500; }
@@ -35,58 +32,59 @@ small { display:block; font-weight:500; }
 #time, dd, #history { font-variant-numeric:tabular-nums; }
 button { cursor:pointer; touch-action:manipulation; font-family:inherit; font-weight:600; }
 button { min-height:44px; font-size:16px; border:0; background:none; color:inherit; padding:8px 0; }
-button.main, footer .action { width:100%; min-height:58px; padding:14px; font-size:17px; border-radius:0; }
-button.main { color:white; background:var(--accent); }
+button.main, footer .action { width:100%; min-height:66px; padding:14px; font-size:18px; border-radius:10px; }
+button.main { color:white; }
 footer .action { margin-top:10px; border:1.5px solid currentColor; }
 footer .action:active { background:#eee; }
+button.main { background:var(--blue); }
 button.main:active { filter:brightness(.85); }
 button.stop { background:var(--bad); }
 button.stop::before { content:""; display:inline-block; background:white; width:13px; height:13px; margin-right:10px; }
 button:disabled { opacity:.5; }
 dl { display:grid; grid-template-columns:1fr 1fr; margin:16px 0; gap:12px 20px; }
-dl div, #history button { border-top:1px solid var(--line); padding-top:10px; }
+dl div, #guide, #history button { border-top:1px solid var(--line); padding-top:10px; }
 dd { margin:2px 0 0; font-size:21px; font-weight:650; }
-#guide { display:flex; align-items:center; gap:10px; text-align:left; padding-block:15px; font-size:15px; }
+#guide { display:flex; align-items:center; gap:10px; text-align:left; padding-block:15px; color:var(--blue); }
 #guide::before { content:"?"; width:18px; line-height:18px; border:1.5px solid; border-radius:50%; text-align:center; font-size:14px; }
 #guide::after, #recent::after { content:""; width:7px; height:7px; border:solid currentColor; border-width:1.5px 1.5px 0 0; transform:rotate(45deg); margin:0 4px 0 auto; }
 #recent { display:flex; align-items:center; }
 #guideList { overflow:auto; margin:10px 0; padding:0 0 0 24px; }
-#guideList li::marker { color:var(--accent); font-weight:bold; }
+#guideList li::marker { color:var(--blue); font-weight:bold; }
 #guideList p { color:var(--muted); margin:4px 0 16px; }
 #example { border-top:1px solid var(--line); flex:none; }
-#trace { stroke:var(--accent); }
+#trace { stroke:var(--blue); }
+#timeline { position:relative; }
+#seek { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0;
+  appearance:none; -webkit-appearance:none; background:transparent; cursor:pointer; }
+#seek::-webkit-slider-thumb { -webkit-appearance:none; width:4px; height:100%; background:var(--ink); }
+#seek::-webkit-slider-runnable-track { height:100%; }
+#seek::-moz-range-thumb { width:4px; height:100%; border:0; border-radius:0; background:var(--ink); }
 dialog { width:min(420px,92%); max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
-  border:0; background:var(--paper); padding:12px 20px; margin:auto; color:var(--ink); }
+  border:0; border-radius:18px; padding:12px 20px; margin:auto; color:var(--ink); }
 dialog[open] { display:flex; flex-direction:column; }
 dialog .pair { flex:none; }
 dialog::backdrop { background:#10131899; }
 dialog h2 { margin:0; font-size:18px; }
 dialog button { padding:8px; }
+#importRun { overflow:auto; gap:12px; }
+#importRun input { display:block; width:100%; margin-top:6px; font:inherit; }
+#importError { color:var(--bad); }
+#loadRun { width:100%; color:var(--blue); }
 body:has(dialog[open]) { overflow:hidden; }
 footer { margin-top:auto; padding-top:18px; text-align:center; }
 footer p { text-align:left; }
-#privacy { font-size:13px; margin-bottom:16px; }
 #history button { text-align:left; width:100%; padding:16px 0; }
 #history span:last-child { white-space:nowrap; }
-#period, #mode { display:flex; border:1px solid currentColor; }
-#mode { width:100%; margin:12px auto 4px; }
-#period button, #mode button { flex:1; font-size:15px; border-radius:0; }
-#period [aria-pressed=true], #mode [aria-pressed=true] { color:var(--paper); background:var(--ink); }
+#period, #mode { display:flex; background:#eff2f7; padding:4px; border-radius:12px; color:#171816; }
+#mode { width:100%; margin:18px auto; }
+#period button, #mode button { flex:1; border-radius:9px; }
+#period [aria-pressed=true], #mode [aria-pressed=true] { color:var(--ink); background:white; box-shadow:0 1px 4px #18285026; }
 #saved { font-weight:600; }
 #recent { width:100%; text-align:left; border-top:1px solid var(--line); padding-block:14px; }
 svg { display:block; width:100%; }
-#road { margin:0 calc(-1 * var(--gutter)) 16px; }
-#road svg { max-height:calc(100dvh - 465px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
-main:has(#recent:not([hidden])) #road svg { max-height:calc(100dvh - 520px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
-@media (min-height:626px) {
-  main:has(#road:not([hidden])) header {
-    margin:calc(-8px - env(safe-area-inset-top)) calc(-1 * var(--gutter)) 0;
-    padding:calc(10px + env(safe-area-inset-top)) var(--gutter) 10px;
-    background:#f3e5c9; border:0;
-  }
-}
-#chart { background:repeating-linear-gradient(var(--line) 0 1px, transparent 1px 33.33%); margin-top:12px; }
-@media (max-height:800px) { #phase { margin-top:14px; } }
+#road { margin:auto 0; max-height:172px; }
+#chart { background:repeating-linear-gradient(#dedfd9 0 1px, transparent 1px 33.33%); margin-top:12px; }
+@media (max-height:800px) { #road { height:104px; } #phase { margin-top:14px; } }
 @media (max-height:625px), (orientation:landscape) and (max-height:540px) { #road { display:none !important; } main { padding-block:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom)); } footer { padding-top:4px; } }
 @media (max-height:900px) {
   #phase { margin-top:10px; }
@@ -96,8 +94,7 @@ main:has(#recent:not([hidden])) #road svg { max-height:calc(100dvh - 520px - env
   #sensors div:last-child { grid-column:1/-1; display:flex; align-items:baseline; gap:8px; }
   #guide, #recent { padding-block:8px; }
   footer { padding-top:4px; }
-  #mode { margin:12px auto 4px; }
-  #sensors:not([hidden]) ~ footer #privacy { margin-block:4px; }
+  #mode { margin:4px auto; }
 }
 @media (max-height:740px) {
   #phase { font-size:11px; }
@@ -179,37 +176,27 @@ main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
 <video id="source" playsinline muted hidden></video>
 <div id="finder" hidden></div>
 <div id="tally" hidden><button id="vhs" hidden aria-pressed="false" aria-label="Эффект VHS" data-label="VHS effect">VHS</button></div>
-<header><strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h20M6 12h13M10 17h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Drift Telemetry</strong><button id="nav"></button></header>
+<header><strong><svg viewBox="0 0 36 28" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8 2h15C41 2 36 26 17 26H1l4-13h8l-2 6h7c8 0 11-10 3-10H6Z"/></svg>Drift Telemetry</strong><button id="nav"></button></header>
 <div id="phase"></div>
-<div id="road" aria-hidden="true">
-  <svg viewBox="0 64 360 200" preserveAspectRatio="xMidYMin slice">
-  <rect width="360" height="264" fill="#f3e5c9"/>
-  <circle cx="238" cy="138" r="68" fill="#f15a28"/>
-  <path fill="#d49764" d="M0 120L61 93 118 130 138 117 210 157 296 102 310 109 360 79V264H0"/>
-  <path fill="#976144" d="M0 100l49 29 20-7 73 42 46-19 34 15 74-31 16 6 48-22v151H0"/>
-  <path fill="#363831" d="M0 122l100 36 57 16 73-3 130-32v125H0"/>
-  <path fill="#f2bc77" d="M-50 264Q10 211 190 201T170 170Q359 182 239 203T208 264"/>
-  <path fill="#222522" d="M-27 264Q23 214 197 202T178 171Q347 183 228 202T185 264"/>
-  <path fill="#faf2db" d="M66 264Q94 223 215 204 100 225 91 264"/>
-  <path fill="#242622" transform="translate(-18 123) scale(1)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(-6 126.4) scale(0.95)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(6 129.8) scale(0.91)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(18 133.2) scale(0.86)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(30 136.6) scale(0.82)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(42 140) scale(0.78)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(54 143.4) scale(0.73)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(66 146.8) scale(0.69)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(78 150.2) scale(0.64)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(90 153.6) scale(0.59)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(102 157) scale(0.55)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(114 160.4) scale(0.51)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(126 163.8) scale(0.46)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(138 167.2) scale(0.42)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(150 170.6) scale(0.37)" d="M0 26L12-25 23 26Z"/>
-  <path fill="#242622" transform="translate(162 174) scale(0.33)" d="M0 26L12-25 23 26Z"/>
-  <path d="M260 264Q280 228 360 211M280 264Q305 234 360 225" fill="none" stroke="#e95c2d" stroke-width="4"/>
-  </svg>
-</div>
+<svg id="road" viewBox="0 0 360 142" aria-hidden="true">
+  <g fill="none" stroke="#2854e8">
+    <path d="M-5 128Q75 67 196 80M-5 135Q75 72 196 84M-5 79Q91 47 223 73M-5 83Q91 51 223 76" stroke-width="2"/>
+    <path d="M-5 108Q66 60 196 81" stroke-dasharray="6 6"/>
+  </g>
+  <g transform="translate(344 3) scale(-1 1) rotate(6 125 70)" stroke="#14181e" stroke-linejoin="round">
+    <path fill="#14181e" d="M16 91L8 73l11-20 62-5 41-21q32-6 69 1l41 23 13 14 2 23-19 6-188 5Z"/>
+    <path fill="white" stroke-width="2" d="M9 73l12-20 61-5 40-21q32-6 69 1l41 23 13 14-1 19-16 3C227 52 185 50 182 91l-99 4C82 56 40 56 37 94L9 91Z"/>
+    <path fill="#14181e" d="M89 49l36-19 28-1-8 20Zm61 0 7-20 26 2 22 17Zm41-17 35 19-15-2Z"/>
+    <path fill="none" d="M12 69l158-12 72 5M91 52l-3 27 5 9 59-3 14-28M142 62h11M21 57l36-3-18 6-23 3M5 92l31 3m46-4 101-5"/>
+    <path fill="#14181e" d="M9 78h22l-5 8H8Zm191-35h47v4h-47Zm22 3h4v11h-4Z"/>
+    <path fill="#2854e8" stroke="none" d="M96 70l42-3-10 13-34 2zm46-3 9-1-10 13h-8z"/>
+    <g id="wheel" transform="translate(60 91)">
+      <circle r="20" fill="#14181e"/><circle r="13" fill="white"/><circle r="9" fill="#14181e"/>
+      <path stroke="white" stroke-width="2" d="M0-12V12M-11-6 11 6M-11 6 11-6"/>
+    </g>
+    <use href="#wheel" x="145" y="-4"/>
+  </g>
+</svg>
 <h1 id="title"></h1>
 <div id="time" hidden>0:00</div>
 <p id="hint" role="status"></p>
@@ -236,13 +223,18 @@ main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
 <small id="comparison"></small>
 <div id="plot">
 <p data-en="GPS speed, km/h">Скорость по GPS, км/ч</p>
+<div id="timeline">
 <svg id="chart" viewBox="0 0 320 108" role="img" aria-label="Скорость за время записи" data-label="Speed over time">
 <path id="trace" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
+<input id="seek" type="range" min="0" step="0.1" value="0" hidden aria-label="Перемотка видео" data-label="Seek video">
+</div>
 <div class="pair"><small>0:00</small><small id="finishTime"></small></div>
+<small id="seekHint" hidden data-en="Tap the graph to seek in the video.">Коснитесь графика, чтобы перемотать видео.</small>
 </div>
 </section>
 <section id="library" hidden>
+<button id="loadRun" aria-haspopup="dialog" data-en="Load run">Загрузить заезд</button>
 <div id="period">
 <button id="all" aria-pressed="true" data-en="All time">Всё время</button>
 <button id="month" aria-pressed="false" data-en="30 days">30 дней</button>
@@ -257,11 +249,23 @@ main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
 <footer>
 <p class="note" id="privacy" data-en="Data stays on this phone. Coordinates and screen content aren’t recorded. Don’t use your phone while driving.">Данные остаются на телефоне. Координаты и экран не записываем. Не трогайте телефон на ходу.</p>
 <button id="act" class="main" disabled></button>
+<button id="sendRun" class="action" hidden data-en="Share run">Поделиться заездом</button>
+<small id="sendHint" hidden></small>
 <button id="movie" class="action" hidden data-en="Save video">Сохранить видео</button>
-<button id="share" class="action" hidden data-en="Save recording">Сохранить запись</button>
+<button id="share" class="action" hidden data-en="Save CSV">Сохранить CSV</button>
 <button id="drop" class="action" hidden data-en="Delete recording">Удалить запись</button>
 </footer>
 </main>
+<dialog id="importRun" aria-labelledby="importTitle">
+<div class="pair"><h2 id="importTitle" data-en="Load run">Загрузить заезд</h2><button id="cancelImport" data-en="Close">Закрыть</button></div>
+<label><span data-en="Drift file or CSV">Файл .drift или CSV</span>
+<input id="recordingFile" type="file"></label>
+<label id="attachVideo" hidden><span data-en="Optional video starting at the same time">Видео с тем же временем старта, если есть</span>
+<input id="videoFile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
+<small data-en="Only open files from people you trust. Runs are saved on this device.">Открывайте файлы только от тех, кому доверяете. Заезд сохранится на этом устройстве.</small>
+<small id="importError" role="alert"></small>
+<button id="confirmImport" class="main" disabled data-en="Load">Загрузить</button>
+</dialog>
 <dialog id="instructions" aria-labelledby="guideTitle">
 <div class="pair"><h2 id="guideTitle" data-en="Quick start">Как записать заезд</h2><button id="dismiss" data-en="Close">Закрыть</button></div>
 <ol id="guideList" tabindex="0">
@@ -374,8 +378,13 @@ const tx = (mode, work) => new Promise((ok, no) => {
   const t = db.transaction("chunks", mode), q = work(t.objectStore("chunks"));
   t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error);
 });
-// Пишем на диск каждые 2 с: если Safari закроет страницу, потеряем не больше.
-async function flush() {
+// A failed write must return its rows before the next write takes the buffer.
+let writes = Promise.resolve();
+function flush() {
+  writes = writes.then(writeBuffer);
+  return writes;
+}
+async function writeBuffer() {
   if (!buf.length) return;
   const part = buf; buf = [];
   try { await tx("readwrite", s => s.add({ run, text: part.join("\n") + "\n" })); writeError = false; }
@@ -451,12 +460,27 @@ $("vhs").onclick = () => setTape(!tape);
 const source = $("source"), frame = $("frame");
 let recorder = null, drawing = null, videoDone = null, videoIssue = "", playbackURL = null;
 
+function sizeFrame() {
+  const scale = Math.min(1, 960 / Math.max(source.videoWidth, source.videoHeight));
+  frame.width = Math.round(source.videoWidth * scale / 2) * 2;
+  frame.height = Math.round(source.videoHeight * scale / 2) * 2;
+}
+
 function drawFrame() {
   const ctx = frame.getContext("2d"), w = frame.width, h = frame.height;
+  const sw = source.videoWidth, sh = source.videoHeight;
+  if (!sw || !sh) return;
+  // Keep the entire view if the camera changes orientation during recording.
+  const fit = Math.min(w/sw, h/sh);
+  const width = Math.round(sw*fit), height = Math.round(sh*fit);
   const unit = Math.min(w,h) / 480;
   ctx.save();
+  if (width !== w || height !== h) {
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, w, h);
+  }
   if (tape) ctx.filter = "saturate(76%) contrast(108%) blur(0.65px)";
-  ctx.drawImage(source, 0, 0, w, h);
+  ctx.drawImage(source, (w-width)/2, (h-height)/2, width, height);
   ctx.restore();
   if (tape) {
     const tint = ctx.createLinearGradient(0,0,0,h);
@@ -545,9 +569,7 @@ $("camera").onclick = async () => {
     if (document.visibilityState === "hidden") throw new Error();
     await source.play();
     source.srcObject.getVideoTracks()[0].onended = interruptCamera;
-    const scale = Math.min(1,960/Math.max(source.videoWidth,source.videoHeight));
-    frame.width = Math.round(source.videoWidth*scale/2)*2;
-    frame.height = Math.round(source.videoHeight*scale/2)*2;
+    sizeFrame();
     drawFrame();
     showCamera(true);
   } catch {
@@ -561,6 +583,8 @@ $("camera").onclick = async () => {
 function startVideo() {
   let stream;
   try {
+    sizeFrame();
+    if (!frame.width || !frame.height) throw new Error();
     stream = frame.captureStream(24);
     const r = new MediaRecorder(stream);
     const chunks = [];
@@ -657,9 +681,17 @@ async function exportFile(file) {
     if (file.type.startsWith("video/") && location.origin + location.pathname === url &&
         navigator.canShare({ ...data, url })) data.url = url;
     try { await navigator.share(data); }
-    catch (err) { if (err.name !== "AbortError") say(t("Не удалось сохранить: ", "Couldn’t save: ") + err.message, true); }
+    catch (err) {
+      if (err.name === "AbortError") return;
+      if (!file.name.endsWith(".drift")) return say(t("Не удалось сохранить файл. ", "Couldn’t save the file. ") + err.message, true);
+      return download(file);
+    }
     return;
   }
+  download(file);
+}
+function download(file) {
+  if (file.name.endsWith(".drift")) say(t("Отправьте скачанный файл .drift через «Файлы».", "Share the downloaded .drift file from Files."));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
@@ -705,6 +737,134 @@ function summarize(item, text) {
   item.ms = item.end - item.start;
 }
 
+const maxCSV = 32*1024*1024;
+// ASCII header, UTF-8 CSV bytes, then the original video bytes. Slice without decoding video as text.
+function packRun(csv, video) {
+  const type = video ? video.type.split(";")[0] : "-";
+  const header = "DRIFT1 " + csv.size + " " + (video?.size || 0) + " " + type + "\n";
+  return new File([header, csv, video || ""], csv.name.replace(/\.csv$/, ".drift"), { type:"application/octet-stream" });
+}
+
+async function readRecording(source, video) {
+  let csv = source;
+  if (!/\.csv$/i.test(source.name)) {
+    const header = (await source.slice(0, 64).text()).match(/^DRIFT1 (\d{1,9}) (\d{1,10}) (-|video\/(?:mp4|webm|quicktime))\n/);
+    if (!header) return null;
+    const offset = header[0].length, end = offset + Number(header[1]);
+    if (source.size !== end + Number(header[2]) || (header[3] === "-") !== (end === source.size)) return null;
+    csv = source.slice(offset, end);
+    video = end < source.size ? source.slice(end, source.size, header[3]) : null;
+  }
+  // Bound in-memory parsing on phones. Stream larger CSVs in chunks if needed.
+  if (csv.size > maxCSV) throw new RangeError();
+  const chunk = parseRecording(await csv.text());
+  if (!chunk || !video) return chunk;
+  const type = video.type.split(";")[0];
+  const ext = { "video/mp4":"mp4", "video/webm":"webm", "video/quicktime":"mov" }[type];
+  if (!ext || !video.size) return null;
+  const probe = document.createElement("video");
+  const url = URL.createObjectURL(video);
+  try {
+    const readable = await new Promise(resolve => {
+      const timer = setTimeout(() => resolve(false), 10000);
+      probe.onloadedmetadata = probe.onerror = () => {
+        clearTimeout(timer);
+        resolve(probe.videoWidth > 0);
+      };
+      probe.preload = "metadata";
+      probe.src = url;
+    });
+    if (!readable) return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  chunk.video = new File([video], "drift-" + chunk.run + "." + ext, { type });
+  return chunk;
+}
+
+function parseRecording(csv) {
+  const text = csv.replace(/\r\n/g, "\n");
+  if (!text.startsWith(HEADER)) return null;
+  const body = text.slice(HEADER.length).trimEnd() + "\n";
+  let start, stopped = false;
+  for (const [line] of body.matchAll(/[^\n]+/g)) {
+    if (stopped || line.length > 4096) return null;
+    const [kind, time, ...fields] = line.split(",");
+    if (!/^\d{1,13}(\.\d+)?$/.test(time) || +time <= 0) return null;
+    if (!start) {
+      if (kind !== "e" || fields.length !== 1 || fields[0] !== "start") return null;
+      start = +time;
+    } else if (kind === "e") {
+      if (fields.length !== 1 || !/^(stop|hidden|visible|ua [^\r\n]*)$/.test(fields[0])) return null;
+      stopped = fields[0] === "stop";
+      if (stopped && +time < start) return null;
+    } else {
+      if (kind === "o" ? ![3, 5].includes(fields.length) : fields.length !== ({ m:10, g:7 })[kind]) return null;
+      if (fields.some(v => v && (!/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(v) || !Number.isFinite(+v)))) return null;
+      if (kind === "g" && (fields[1] || fields[2] || !Number.isFinite(fields[4] * 3.6))) return null;
+    }
+  }
+  return start >= 1 ? { run:Math.floor(start), text:body } : null;
+}
+
+async function insertRecording(chunk) {
+  // Check and insert in one transaction so two tabs cannot merge the same run.
+  const start = chunk.text.split("\n", 1)[0];
+  let duplicate = false;
+  await tx("readwrite", store => {
+    const q = store.openCursor();
+    q.onsuccess = () => {
+      const cursor = q.result;
+      if (!cursor) store.add(chunk);
+      else if (cursor.value.run === chunk.run || cursor.value.text.startsWith(start + "\n")) duplicate = true;
+      else cursor.continue();
+    };
+    return q;
+  });
+  return !duplicate;
+}
+
+const importer = $("importRun"), recordingFile = $("recordingFile"), videoFile = $("videoFile");
+const load = $("confirmImport");
+$("loadRun").onclick = () => {
+  recordingFile.value = videoFile.value = $("importError").textContent = "";
+  load.disabled = $("attachVideo").hidden = true;
+  importer.showModal();
+};
+$("cancelImport").onclick = () => importer.close();
+recordingFile.onchange = () => {
+  videoFile.value = $("importError").textContent = "";
+  load.disabled = !recordingFile.files.length;
+  $("attachVideo").hidden = !/\.csv$/i.test(recordingFile.files[0]?.name);
+};
+load.onclick = async () => {
+  const error = $("importError");
+  error.textContent = t("Проверяем запись…", "Checking the run…");
+  importer.oncancel = event => event.preventDefault();
+  load.disabled = recordingFile.disabled = videoFile.disabled = $("cancelImport").disabled = true;
+  try {
+    const chunk = await readRecording(recordingFile.files[0], videoFile.files[0]);
+    if (!chunk) {
+      error.textContent = t("Не удалось прочитать запись или видео. Выберите .drift или CSV из приложения без координат.", "Couldn’t read the run or video. Choose a .drift file or a recorder CSV without coordinates.");
+      return;
+    }
+    if (!await insertRecording(chunk)) {
+      error.textContent = t("Этот заезд уже есть в истории.", "This run is already in your history.");
+      return;
+    }
+    await restore();
+    recentOnly = false;
+    importer.close();
+    openRun(runs.find(item => item.id === chunk.run));
+  } catch (err) {
+    error.textContent = err instanceof RangeError ? t("Размер CSV больше 32 МБ.", "CSV exceeds 32 MB.") :
+      t("Не удалось загрузить заезд. Проверьте файл и свободное место.", "Couldn’t load the run. Check the file and available storage.");
+  } finally {
+    importer.oncancel = null;
+    load.disabled = recordingFile.disabled = videoFile.disabled = $("cancelImport").disabled = false;
+  }
+};
+
 async function restore() {
   const items = new Map();
   await scan(chunk => {
@@ -721,6 +881,9 @@ function screen(view, phase, title, stored = false) {
   const home = view === "home", rec = view === "rec", result = view === "result";
   if (!home && !rec) closeCamera();
   if (playbackURL) {
+    $("seek").hidden = $("seekHint").hidden = true;
+    $("seek").oninput = null;
+    $("playback").ontimeupdate = $("playback").onseeking = $("playback").onloadedmetadata = null;
     $("playback").pause();
     $("playback").removeAttribute("src");
     URL.revokeObjectURL(playbackURL);
@@ -732,7 +895,7 @@ function screen(view, phase, title, stored = false) {
   $("cameraNote").hidden = !home || !source.srcObject;
   $("phase").textContent = phase;
   $("title").textContent = title;
-  $("road").hidden = !home || state === "ready";
+  $("road").style.display = home && state !== "ready" ? "block" : "none";
   $("time").hidden = !rec;
   $("nav").disabled = rec;
   $("nav").hidden = rec;
@@ -750,7 +913,9 @@ function screen(view, phase, title, stored = false) {
   }
   $("sensors").hidden = !(rec || home && state === "ready");
   $("result").hidden = !result;
-  $("share").hidden = $("drop").hidden = !stored;
+  $("sendRun").onclick = null;
+  $("sendHint").hidden = true;
+  $("sendRun").hidden = $("share").hidden = $("drop").hidden = !stored;
   $("privacy").hidden = !home;
   $("warn").textContent = "";
   say("");
@@ -802,20 +967,45 @@ function openRun(item) {
   review(item, runs[runs.indexOf(item)+1]);
 }
 
+function syncVideo(ms) {
+  const video = $("playback"), seek = $("seek");
+  seek.max = ms / 1000;
+  function update() {
+    seek.value = Math.min(video.currentTime, ms / 1000);
+    seek.setAttribute("aria-valuetext", duration(seek.value * 1000));
+  }
+  video.ontimeupdate = video.onseeking = update;
+  video.onloadedmetadata = () => {
+    update();
+    seek.hidden = $("seekHint").hidden = false;
+  };
+  seek.oninput = () => {
+    video.currentTime = Number.isFinite(video.duration) ? Math.min(+seek.value, video.duration) : +seek.value;
+    update();
+  };
+}
+
 function review(item, prev) {
   screen("result", item.id ? stamp(item.id) : t("Пример · вымышленные данные", "Sample run · simulated data"), t("Итоги заезда", "Run summary"), !!item.id);
   if (item.id) {
-    $("share").disabled = true;
+    $("sendRun").disabled = $("share").disabled = true;
     build(item.id).then(csv => {
       if (run !== item.id || $("result").hidden) return;
       file = csv;
-      $("share").disabled = false;
+      $("sendRun").hidden = !!item.legacy || csv.size > maxCSV;
+      $("sendHint").hidden = $("sendRun").hidden;
+      $("sendHint").textContent = item.video ?
+        t("Один файл .drift с данными и видео. Получатель откроет его в истории.", "One .drift file with data and video. Open it from History.") :
+        t("Файл .drift с данными заезда. Получатель откроет его в истории.", "One .drift file with run data. Open it from History.");
+      $("sendRun").onclick = () => exportFile(packRun(csv, item.video));
+      $("sendRun").disabled = $("share").disabled = false;
     }).catch(() => {
       if (run === item.id && !$("result").hidden) $("warn").textContent += t(" Не удалось подготовить файл.", " Couldn’t prepare the file.");
     });
   }
   if (item.video) {
     $("movie").hidden = $("playback").hidden = false;
+    if (item.points.length && item.ms > 0) syncVideo(item.ms);
     $("playback").src = playbackURL = URL.createObjectURL(item.video);
     $("movie").onclick = () => exportFile(item.video);
   }
