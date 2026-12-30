@@ -9,8 +9,10 @@
 :root { --ink:#171816; --muted:#62635e; --line:#d6d7d1; --bad:#b8261a; }
 * { box-sizing:border-box; }
 body { margin:0; color:var(--ink); background:#eeefeb; font:16px/1.4 -apple-system,system-ui,sans-serif; }
-main { background:white; max-width:500px; min-height:100vh; min-height:100svh; margin:auto; display:flex; flex-direction:column;
-  padding:calc(18px + env(safe-area-inset-top)) 22px calc(16px + env(safe-area-inset-bottom)); }
+@media (max-width:500px) { body { background:white; } }
+body:has([data-camera=true]) { background:#101318; overflow:hidden; }
+main { background:white; max-width:500px; min-height:100vh; min-height:100dvh; margin:auto; display:flex; flex-direction:column;
+  padding:calc(8px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left)); }
 header, .pair, #history button { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 header { border-bottom:2px solid; padding-bottom:10px; }
 strong { font-size:24px; font-weight:950; letter-spacing:-1.5px; font-style:italic; }
@@ -63,25 +65,93 @@ svg { display:block; width:100%; }
 #chart { background:repeating-linear-gradient(#dedfd9 0 1px, transparent 1px 33.33%); margin-top:12px; }
 @media (max-height:800px) { #road { height:96px; } #phase { margin-top:14px; } }
 @media (max-height:740px) { #road { display:none !important; } main { padding-block:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom)); } footer { padding-top:4px; } }
-#preview { position:relative; }
-#vhs { position:absolute; right:8px; top:12%; padding:0 12px; font:bold 15px monospace; color:white; background:#101318b3; border-radius:10px; }
+@media (max-height:900px) {
+  #phase { margin-top:10px; }
+  h1 { margin:6px 0; }
+  #sensors { margin:6px 0; gap:6px 12px; }
+  #sensors div { padding-top:4px; }
+  #sensors div:last-child { grid-column:1/-1; display:flex; align-items:baseline; gap:8px; }
+  #guide, #recent { padding-block:8px; }
+  footer { padding-top:4px; }
+  #mode { margin:4px auto; }
+}
+@media (max-height:740px) {
+  #phase { display:none; }
+  #hint, #privacy { font-size:14px; margin:4px 0; }
+  button.main { min-height:54px; }
+}
+@media (max-height:640px) {
+  #recent { display:none; }
+  h1 { font-size:26px; }
+  header { padding-bottom:0; }
+  #sensors div { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; }
+  #sensors dd { font-size:16px; }
+  #sensors { grid-template-columns:auto auto; gap:3px 8px; }
+  #privacy { line-height:1.2; }
+}
+#playback { display:block; width:100%; max-height:36svh; object-fit:contain; background:#101318; margin:10px auto; }
+main[data-camera=true] {
+  position:fixed; inset:0; max-width:none; height:100dvh; min-height:0; isolation:isolate;
+  background:#101318; color:white; --muted:white; --bad:#ffb7ab; text-shadow:0 1px 4px #000;
+}
+#source, #finder { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2; }
+#finder { z-index:-1; pointer-events:none; background:linear-gradient(#05080ded,transparent 34%,transparent 48%,#05080df5); }
+#finder::after { content:""; position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%);
+  width:24px; height:24px; background:linear-gradient(white,white) center/100% 1px no-repeat,
+  linear-gradient(white,white) center/1px 100% no-repeat; filter:drop-shadow(0 1px 2px black); }
+[data-camera=true] :is(header,#phase,h1,#road,#guide,#recent,#privacy) { display:none !important; }
+#tally { display:flex; align-items:center; gap:12px; min-height:44px; font:bold 18px monospace; }
+#tally::before { content:"STBY"; letter-spacing:.08em; }
+main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
+#tally::after { content:"/// DRIFT"; margin-left:auto; font-style:italic; }
+[data-camera=true] #time { position:absolute; top:calc(16px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); font:bold 22px monospace; letter-spacing:0; }
+#vhs { padding:0 14px; font:bold 16px monospace; color:white; background:#10131880; border:1px solid #fff9; border-radius:10px; }
 #vhs[aria-pressed=true] { background:#fff6da; color:#12121e; text-shadow:1px 0 #f04479,-1px 0 #00b6cf; }
-.vhs { --ink:#faf8dd; --muted:#c9dcd4; --line:#718084; --bad:#ff9999; color:var(--ink);
-  background:repeating-linear-gradient(transparent 0 3px,#0003 3px 4px),linear-gradient(160deg,#203239,#12121e 64%,#322338); }
-.vhs strong, .vhs h1, .vhs #time, .vhs #phase { text-shadow:1.5px 0 #f04479,-1.5px 0 #00b6cf; }
-.vhs .main { color:#12121e; }
-#frame, #playback { display:block; width:100%; max-height:36svh; object-fit:contain; background:#101318; margin:10px auto; }
-
-#app:has(#frame:not([hidden])) #road { display:none !important; }
-#app:has(#frame:not([hidden])) #sensors { margin:5px 0; gap:8px; }
-#app:has(#frame:not([hidden])) #sensors div:nth-child(n+3) { display:none; }
-#app:has(#frame:not([hidden])) #sensors div { display:flex; align-items:baseline; gap:6px; }
-
-#app:has(#frame:not([hidden])) #time { font-size:42px; }
+.vhs #source { filter:saturate(.76) contrast(1.08); }
+.vhs #finder::before { content:""; position:absolute; inset:0;
+  background:repeating-linear-gradient(transparent 0 3px,#0003 3px 4px),linear-gradient(#ffc3671f,#1036433b); }
+.vhs :is(#tally,#time,#sensors) { color:#fff6da; text-shadow:1.5px 0 #f04479,-1.5px 0 #00b6cf,0 2px 4px black; }
+[data-camera=true] :is(#hint,#warn,#cameraNote) { align-self:center; font-size:14px; line-height:1.3;
+  margin:4px 0; padding:5px 9px; background:#080d1399; border-radius:8px; max-width:440px; }
+[data-camera=true] #sensors { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; margin:6px 0; font:bold 15px monospace; }
+[data-camera=true] #sensors div { display:flex; align-items:baseline; gap:4px; border:0; padding:0; }
+[data-camera=true] #sensors div:is(:nth-child(3),:last-child), [data-camera=true] #sensors div:nth-child(4) dt { display:none; }
+[data-camera=true] #sensors div:nth-child(4) { grid-area:1/2/3/3; justify-self:end; align-self:center; }
+[data-camera=true] #sensors dd { font-size:16px; }
+[data-camera=true] #spd { font-size:clamp(18px,5vw,26px); }
+[data-camera=true] #mode { order:2; background:#10131899; color:white; }
+[data-camera=true] #mode [aria-pressed=true] { color:#101318; background:white; }
+[data-camera=true] #cameraNote { order:1; margin-top:auto; text-align:center; }
+[data-camera=true] footer { order:3; margin-top:0; padding-top:6px; }
+[data-camera=true]:has(.stop) footer { margin-top:auto; }
+[data-camera=true] #act { display:inline-flex; align-items:center; justify-content:center; gap:12px; width:auto;
+  min-height:58px; border-radius:40px; border:2px solid white; padding:8px 20px; color:white; background:#080d1399; font-size:18px; }
+[data-camera=true] #act::after { display:none; }
+[data-camera=true] #act::before { content:""; width:30px; height:30px; border-radius:50%; background:#ff4038; }
+[data-camera=true] #act.stop::before { border-radius:5px; width:23px; height:23px; }
+@media (orientation:landscape) and (max-height:540px) {
+  main:not([data-camera=true]):has(#mode:not([hidden])) {
+    max-width:900px; display:grid; grid-template-columns:1.2fr 1fr; column-gap:18px; align-content:center;
+  }
+  header { grid-column:1/-1; }
+  #title, #hint, #warn, #sensors { grid-column:1; }
+  #mode { grid-area:2/2; }
+  #guide { grid-area:3/2; }
+  footer { grid-area:4/2/6; }
+  #sensors { grid-row:5; }
+  main[data-camera=true] { padding-right:calc(124px + env(safe-area-inset-right)); }
+  [data-camera=true] footer { position:absolute; right:max(14px,env(safe-area-inset-right)); top:50%; transform:translateY(-50%); }
+  [data-camera=true] #act { flex-direction:column; width:108px; font-size:14px; gap:6px; padding:14px 0; border-radius:20px; }
+  [data-camera=true] #mode { margin:0; }
+  [data-camera=true] #cameraNote { align-self:flex-start; }
+}
 </style>
 </head>
 <body>
 <main id="app">
+<video id="source" playsinline muted hidden></video>
+<div id="finder" hidden></div>
+<div id="tally" hidden><button id="vhs" hidden aria-pressed="false" aria-label="Эффект VHS">VHS</button></div>
 <header><strong>DRIFT</strong><button id="nav">История ↗</button></header>
 <div id="phase">Подготовка</div>
 <h1 id="title">Перед заездом</h1>
@@ -103,11 +173,7 @@ svg { display:block; width:100%; }
 <button id="ride" aria-pressed="true">Заезд</button>
 <button id="camera" aria-pressed="false" disabled>Видео</button>
 </div>
-<video id="source" playsinline muted hidden></video>
-<div id="preview">
 <canvas id="frame" hidden aria-label="Кадр с камеры"></canvas>
-<button id="vhs" hidden aria-pressed="false" aria-label="Эффект VHS">VHS</button>
-</div>
 <video id="playback" playsinline controls hidden></video>
 <dl id="sensors" hidden>
 <div><dt>Гироскоп, Гц</dt><dd id="mhz">нет</dd></div>
@@ -142,9 +208,9 @@ svg { display:block; width:100%; }
 <section id="history" hidden></section>
 <button id="recent" hidden></button>
 <button id="guide" aria-haspopup="dialog" disabled>Как записать заезд</button>
-<small id="cameraNote" hidden>В кадр попадут дорога, скорость и время. Без звука. Видео остановится при достижении 96 МБ. Проверьте угол камеры до старта.</small>
+<small id="cameraNote" hidden>Скорость и время в кадре · Без звука · До 96 МБ</small>
 <footer>
-<p class="note" id="privacy">Приложение не записывает экран. Данные заезда остаются на телефоне без координат. Не трогайте телефон на ходу.</p>
+<p class="note" id="privacy">Заезд хранится на телефоне без координат. Экран не записывается. Не трогайте телефон на ходу.</p>
 <button id="act" class="main" disabled>Включить датчики</button>
 <button id="movie" class="action" hidden>Сохранить видео</button>
 <button id="share" class="action" hidden>Сохранить запись</button>
@@ -284,7 +350,7 @@ function showStep(index) {
   guide.scrollTop = 0;
 }
 function openGuide() {
-  if ($("guide").hidden || $("guide").disabled || guide.open) return;
+  if (source.srcObject || $("guide").hidden || $("guide").disabled || guide.open) return;
   originY = window.scrollY;
   guide.showModal();
   showStep(0);
@@ -376,7 +442,9 @@ function drawFrame() {
 }
 
 function showCamera(active) {
-  frame.hidden = $("cameraNote").hidden = $("vhs").hidden = !active;
+  $("app").setAttribute("data-camera", String(active));
+  source.hidden = $("finder").hidden = $("tally").hidden = $("cameraNote").hidden = $("vhs").hidden = !active;
+  if (active) window.scrollTo(0,0);
   $("ride").setAttribute("aria-pressed", String(!active));
   $("camera").setAttribute("aria-pressed", String(active));
 }
@@ -417,7 +485,6 @@ $("camera").onclick = async () => {
     frame.width = Math.round(source.videoWidth*scale/2)*2;
     frame.height = Math.round(source.videoHeight*scale/2)*2;
     drawFrame();
-    drawing = setInterval(drawFrame, 1000/24);
     showCamera(true);
   } catch {
     closeCamera();
@@ -481,7 +548,10 @@ async function begin() {
   row("e", now(), "start"); row("e", now(), "ua " + navigator.userAgent.replace(/,/g, " "));
   screen("rec", recorder ? "Видео и датчики" : "Идёт запись", "Калибровка");
   $("time").textContent = "0:00";
-  if (recorder) drawFrame();
+  if (recorder) {
+    drawFrame();
+    drawing = setInterval(drawFrame, 1000/24);
+  }
   say("Стойте на месте 5 секунд.");
   if (!lock) await keepAwake();
 }
@@ -591,6 +661,7 @@ function screen(view, phase, title, stored = false) {
   $("movie").hidden = $("playback").hidden = true;
   $("movie").onclick = null;
   $("vhs").hidden = !home || !source.srcObject;
+  $("cameraNote").hidden = !home || !source.srcObject;
   $("phase").textContent = phase;
   $("title").textContent = title;
   $("road").style.display = home && state !== "ready" ? "block" : "none";
@@ -623,7 +694,7 @@ function screen(view, phase, title, stored = false) {
 function homeScreen() {
   file = null;
   screen("home", "Подготовка", state === "ready" ? "Калибровка" : "Перед заездом");
-  say(state === "ready" ? "Дождитесь показаний GPS и гироскопа. После старта стойте 5 секунд на ровном месте. Не меняйте положение телефона." :
+  say(state === "ready" ? "Дождитесь GPS и гироскопа. После старта стойте 5 секунд на ровном месте. Не двигайте телефон." :
     "Жёстко закрепите телефон. Для калибровки начните запись на ровном месте и не двигайтесь 5 секунд.");
 }
 
@@ -718,7 +789,7 @@ setInterval(() => {
   $("mhz").textContent = m ? m.toFixed(0) : "нет";
   $("ghz").textContent = g ? g.toFixed(1).replace(".", ",") : "нет";
   $("acc").textContent = g && lastFix ? `±${lastFix.accuracy.toFixed(0)} м` : "нет";
-  $("spd").textContent = g && lastFix && lastFix.speed !== null && lastFix.speed >= 0 ? `${(lastFix.speed * 3.6).toFixed(0)} км/ч` : "нет";
+  $("spd").textContent = g && lastFix && lastFix.speed !== null && lastFix.speed >= 0 ? `${(lastFix.speed * 3.6).toFixed(0)} км/ч` : "··· км/ч";
   $("lock").textContent = lock ? "да" : "нет";
   if (state !== "rec") return;
   const s = Math.floor((performance.now() - startedAt) / 1000);
