@@ -46,9 +46,6 @@ main:not([data-view=history]) h1 { position:absolute; width:1px; height:1px; ove
 
 #window { position:relative; flex:1 1 214px; min-height:110px; max-height:320px; border:2px solid var(--line); border-radius:6px; overflow:hidden; background:black; }
 #source { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-.vhs #source { filter:saturate(.76) contrast(1.08); }
-.vhs #window::after { content:""; position:absolute; inset:0; pointer-events:none;
-  background:repeating-linear-gradient(transparent 0 3px,#0003 3px 4px),linear-gradient(#ffc3671f,#1036433b); }
 #playback { display:block; width:100%; max-height:30svh; object-fit:contain; background:black; border:2px solid var(--line); border-radius:6px; }
 
 #dial { display:block; width:100%; flex:0 1 326px; min-height:170px; margin:auto 0; }
@@ -148,15 +145,66 @@ h2 { margin:0; font-size:23px; font-weight:800; }
   [data-camera=true] #dial { grid-column:2 !important; }
   .key { min-height:54px; }
 }
+/* Вид старой камеры: страница прозрачная, её надписи рисует mirror() на холсте. */
+.osd { display:none; }
+#tv, #signal { position:fixed; inset:0; width:100%; height:100%; z-index:-1; }
+.vhs, .vhs * { color:transparent !important; background:none !important; border-color:transparent !important; text-transform:uppercase; }
+main.vhs { font:bold 18px/1.3 "DejaVu Sans Mono",Menlo,monospace; gap:10px; }
+.vhs :is(small, .note, dt, #hint, #warn) { font-size:18px; }
+.vhs .osd { display:block; }
+.vhs :is(#brand, .gauge, .seg, #dial, #mode .icon), .vhs #mode .key::after { display:none !important; }
+.vhs #window { position:fixed; inset:0; max-height:none; z-index:-2; border:0; border-radius:0; }
+.vhs :is(#playback, #chart) { opacity:0; }
+.vhs #nav { flex:none; }
+.vhs #slides { gap:0; }
+.vhs #slides button { min-width:0; padding:0 6px; font-size:18px; }
+.vhs :is(footer, .keys) { display:contents; }
+.vhs header { order:-2; }
+.vhs #stby { font-size:24px; }
+.vhs:not([data-view=home]) #stby { display:none; }
+.vhs #mode { order:-1; flex-direction:column; gap:0; }
+.vhs #mode .key { width:100%; min-height:46px; }
+.vhs #mode .osd { display:flex; justify-content:space-between; width:100%; font-size:23px; }
+.vhs .key { flex:none; min-height:62px; font-size:30px; }
+.vhs #clip { font-size:22px; }
+.vhs .key.small { width:100%; }
+.vhs #sendRun { min-height:52px; }
+.vhs #readout { margin-top:auto; line-height:1; }
+.vhs:is([data-view=result],[data-view=history]) :is(#readout, #date) { display:none; }
+.vhs #readout b { font-size:46px; }
+.vhs[data-view=rec] #readout b { font-size:104px; }
+.vhs #readout span { font-size:24px; }
+.vhs #date { text-align:right; font-size:20px; }
+.vhs #tally, .vhs #time { font-size:24px; }
+.vhs dl { flex-direction:column; gap:8px; }
+.vhs dl > div { display:flex; justify-content:space-between; }
+.vhs dd { margin:0; font-size:20px; }
+.vhs dd .spoken { position:static; width:auto; height:auto; clip-path:none; }
+.vhs .unit { display:none; }
+.vhs #seek::-webkit-slider-thumb { background:transparent; }
+.vhs #seek::-moz-range-thumb { background:transparent; }
+body:has(.vhs) :is(#importRun, #tip) { font-family:"DejaVu Sans Mono",Menlo,monospace; border-radius:0; }
+body:has(.vhs) #importRun { background:#1424b4; }
+@media (orientation:landscape) and (max-height:540px) {
+  main.vhs:is([data-view=home],[data-view=rec]) { display:flex; gap:4px; }
+  .vhs #mode { flex-direction:row; gap:40px; }
+  .vhs #mode .key { flex:1; width:auto; }
+  .vhs .key { min-height:46px; }
+  .vhs #readout b { font-size:32px; }
+  .vhs[data-view=rec] #readout b { font-size:80px; }
+}
 @media (prefers-reduced-motion:reduce) { #lamps g { animation:none !important; } #fill { transition:none; } }
+.vhs #sendRun .icon { display:none; }
 </style>
 </head>
 <body>
+<canvas id="signal" hidden aria-hidden="true"></canvas><canvas id="tv" hidden aria-hidden="true"></canvas>
 <main id="app" data-view="home" data-camera="false">
 <header>
 <span id="brand">Drift Telemetry</span>
+<span id="stby" class="osd" aria-hidden="true">STBY</span>
 <span id="phase"></span>
-<div id="tally" hidden><i></i><span data-en="Rec">Запись</span></div>
+<div id="tally" hidden><i></i><span class="gauge" data-en="Rec">Запись</span><span class="osd">REC</span></div>
 <div id="time" hidden>0:00</div>
 <button id="guide" disabled aria-haspopup="dialog" aria-label="Обучение: что здесь для чего" data-label="Tour: what each control does"><span aria-hidden="true">?</span></button>
 <button id="nav"></button>
@@ -169,8 +217,10 @@ h2 { margin:0; font-size:23px; font-weight:800; }
 <text id="word" x="177" y="188"></text><text id="sub" x="177" y="250"></text>
 <g id="lamps"><g id="lampGyro"><svg class="icon" x="109" y="276" width="32" height="32"  viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><path d="M12 1v22"/></svg></g><g id="lampGps"><svg class="icon" x="161" y="276" width="32" height="32"  viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22S5 14.5 5 9a7 7 0 0114 0c0 5.5-7 13-7 13z"/><circle cx="12" cy="9" r="2.4"/></svg></g><g id="lampMount"><svg class="icon" x="213" y="276" width="32" height="32"  viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="15" rx="1.8"/><path d="M4 7v7M20 7v7M12 17v5M7 22h10"/></svg></g></g>
 </svg>
+<div id="readout" class="osd" aria-hidden="true"><b id="reading"></b> <span id="readingUnit"></span></div>
 <p id="hint" role="status"></p>
 <p id="warn" role="alert"></p>
+<div id="date" class="osd" aria-hidden="true"></div>
 <canvas id="frame" hidden aria-label="Кадр с камеры" data-label="Camera frame"></canvas>
 <video id="playback" playsinline controls hidden></video>
 <section id="result" hidden>
@@ -189,7 +239,7 @@ h2 { margin:0; font-size:23px; font-weight:800; }
 <small id="slideNote"></small>
 <dl>
 <div><dt data-en="Slides">Заносы</dt><dd><svg id="countDigits" class="seg" aria-hidden="true"></svg><span id="slideCount" class="spoken"></span></dd></div>
-<div><dt data-en="Top speed, km/h">Пик, км/ч</dt><dd><svg id="peakDigits" class="seg" aria-hidden="true"></svg><span id="peak" class="spoken"></span></dd></div>
+<div><dt><span data-en="Top speed">Пик</span><span class="unit" data-en=", km/h">, км/ч</span></dt><dd><svg id="peakDigits" class="seg" aria-hidden="true"></svg><span id="peak" class="spoken"></span></dd></div>
 <div><dt data-en="Duration">Время</dt><dd id="duration"></dd></div>
 </dl>
 <small id="comparison"></small>
@@ -215,11 +265,11 @@ h2 { margin:0; font-size:23px; font-weight:800; }
 <button id="clip" class="key go" hidden></button>
 <div class="keys">
 <div id="mode" role="group" aria-label="Видео" data-label="Video">
-<button id="camera" class="key small" aria-pressed="false" disabled aria-label="Камера" data-label="Camera"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="1.5"/><path d="M15 11l7-4v10l-7-4z"/></svg></button>
-<button id="vhs" class="key small" aria-pressed="false" aria-label="Эффект VHS" data-label="VHS effect"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="5" width="21" height="14" rx="1.5"/><circle cx="7.5" cy="12" r="2.6"/><circle cx="16.5" cy="12" r="2.6"/><path d="M10 9.4h4M10 14.6h4"/></svg></button>
+<button id="camera" class="key small" aria-pressed="false" disabled aria-label="Камера" data-label="Camera"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="1.5"/><path d="M15 11l7-4v10l-7-4z"/></svg><span class="osd" aria-hidden="true"><span data-en="Video">Видео</span><span id="cameraState"></span></span></button>
+<button id="vhs" class="key small" aria-pressed="false" aria-label="Эффект VHS" data-label="VHS effect"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="5" width="21" height="14" rx="1.5"/><circle cx="7.5" cy="12" r="2.6"/><circle cx="16.5" cy="12" r="2.6"/><path d="M10 9.4h4M10 14.6h4"/></svg><span class="osd" aria-hidden="true"><span data-en="VHS">VHS</span><span id="vhsState"></span></span></button>
 </div>
 <button id="act" class="key go" disabled></button>
-<button id="sendRun" class="key small" hidden aria-label="Поделиться заездом" data-label="Share run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2M7 7l5-5 5 5M5 12v9h14v-9"/></svg></button>
+<button id="sendRun" class="key small" hidden aria-label="Поделиться заездом" data-label="Share run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2M7 7l5-5 5 5M5 12v9h14v-9"/></svg><span class="osd" aria-hidden="true" data-en="Share">Отправить</span></button>
 </div>
 <small id="sendHint" hidden></small>
 </footer>
@@ -345,7 +395,8 @@ function setDial({ value = 0, digits = "", word = "", sub = "", lamps = ["", "",
   $("dial").setAttribute("class", digits ? "speed" : "");
   $("fill").setAttribute("stroke-dasharray", value.toFixed(3) + " 2");
   $("word").textContent = word;
-  $("sub").textContent = sub;
+  $("sub").textContent = $("readingUnit").textContent = sub;
+  $("reading").textContent = digits || word;
   if (digits !== shownDigits) {
     shownDigits = digits;
     $("digits").innerHTML = digits && `<g transform="translate(${177 - (digits.length * 68 - 8) / 2} 120)">${segments(digits)}</g>`;
@@ -459,8 +510,8 @@ const TOUR = {
       "Left to right: gyroscope, GPS and phone mount. Blinking means waiting. Lit means ready. Red while recording means the signal is lost.")],
     ["camera", t("Камера", "Camera"), t("Снимает видео вместе с датчиками, без звука, до 96 МБ. Скорость и время будут в кадре. Если на кнопке горит полоска, камера включена.",
       "Records silent video with the sensors, up to 96 MB. Speed and time appear in the frame. The bar lights up when the camera is on.")],
-    ["vhs", t("Кассета", "Cassette"), t("Делает видео похожим на старую запись VHS. Если камера выключена, включит и её.",
-      "Makes the video look like an old VHS recording. Turns the camera on if it’s off.")],
+    ["vhs", t("Кассета", "Cassette"), t("Переключает всё приложение в вид старой камеры, видео получит простой эффект плёнки. Если камера выключена, включит и её.",
+      "Switches the whole app to an old camcorder look and adds a simple tape effect to the video. Turns the camera on if it’s off.")],
     ["act", t("Включить, Старт и Стоп", "Enable, Start and Stop"), t("Закрепите телефон и нажмите «Включить», чтобы разрешить датчики. Кнопка станет «Стартом»: нажмите её до движения. Если она тусклая, запись начнётся без проверки и заносы могут не посчитаться. Не сворачивайте страницу. «Стоп» нажимайте после полной остановки.",
       "Mount the phone and tap Enable to allow the sensors. The button becomes Start: tap it before moving. If it’s dim, recording skips the check and slides may not be detected. Keep the page open. Tap Stop once parked.")],
     ["nav", t("История", "History"), t("Здесь все заезды: график, заносы, ролик и отправка. Записи хранятся на этом телефоне.",
@@ -527,16 +578,233 @@ $("example").onclick = () => {
   guide.close();
   showExample();
 };
-let tape = false;
+let tape = false, painting = 0, paintedAt = 0;
+const onOff = on => on ? t("вкл", "on") : t("выкл", "off");
 function setTape(enabled) {
   tape = enabled;
   $("vhs").setAttribute("aria-pressed", String(tape));
+  $("vhsState").textContent = onOff(tape);
   $("app").className = tape ? "vhs" : "";
+  cancelAnimationFrame(painting);
+  if (tape) {
+    tapeView ??= makeTape($("tv"));
+    painting = requestAnimationFrame(paintLoop);
+  }
+  $("tv").hidden = !tape || !tapeView;
+  $("signal").hidden = !tape || !!tapeView;
 }
 $("vhs").onclick = async () => {
+  if (tape) return setTape(false);
+  setTape(true);
   if (!source.srcObject) await $("camera").onclick();
-  if (source.srcObject) setTape(!tape);
 };
+
+// Кассета: яркость размыта слабо, цвет сильно и тянется вправо; шум, выпадения и срыв строк внизу.
+const TAPE_SHADER = `precision highp float;
+uniform sampler2D image; uniform vec2 size; uniform float time, seed;
+float hash(vec2 p) { vec3 q = fract(p.xyx * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float grain(float x, float row) { return mix(hash(vec2(floor(x), row)), hash(vec2(floor(x) + 1., row)), fract(x)) - .5; }
+void main() {
+  float x = floor(gl_FragCoord.x), y = floor(size.y - gl_FragCoord.y), row = y + seed * size.y;
+  float low = y - size.y + 13., near = step(abs(y - mod(time * 38., size.y * 2.6)), 9.);
+  float shift = .9 * sin(y / 47. + time * 3.) + (hash(vec2(row, 7.)) - .5) * .7 + near * hash(vec2(row, 5.)) * 5.;
+  if (low > 0.) shift += pow(low, 1.5) * .9 + hash(vec2(row, 3.)) * 7.;
+  float y1 = 0., y2 = 0.; vec2 iq = vec2(0.);
+  for (int k = 0; k < 25; k++) {
+    float at = (x + shift - 24. + float(k) + .5) / size.x;
+    float luma = dot(texture2D(image, vec2(at, (y + .5) / size.y)).rgb, vec3(.299, .587, .114));
+    vec3 c = texture2D(image, vec2(at, y / size.y)).rgb;
+    vec2 chroma = vec2(dot(c, vec3(.596, -.274, -.322)), dot(c, vec3(.211, -.523, .312)));
+    if (k == 0) { y1 = y2 = luma; iq = chroma; }
+    y1 += (luma - y1) * .62; y2 += (y1 - y2) * .3; iq += (chroma - iq) * vec2(.11, .085);
+  }
+  iq += vec2(grain(x / 14., row + 11.), grain(x / 14., row + 23.)) * .11;
+  float l = .067 + (y1 + (y1 - y2) * .65) * .9 + grain(x / 2., row) * .14 * (near > 0. || low > 0. ? 2.4 : 1.);
+  float from = hash(vec2(row, 13.)) * size.x, len = 15. + hash(vec2(row, 17.)) * 50.;
+  if (hash(vec2(row, 19.)) < .004 + near * .22 && x > from && x < from + len) l += .745 * (1. - (x - from) / len);
+  gl_FragColor = vec4(l + dot(iq, vec2(1.1, .621)), l - dot(iq, vec2(.272, .647)), l + dot(iq, vec2(-1.106, 1.703)), 1.);
+}`;
+let tapeView = null, tapeProbe = null, paints = 0;
+function makeTape(canvas) {
+  const gl = canvas.getContext("webgl", { alpha:false, antialias:false });
+  if (!gl) return null;
+  let uniform;
+  function setup() {
+    const program = gl.createProgram();
+    for (const [type, code] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, TAPE_SHADER]]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, code);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    }
+    gl.bindAttribLocation(program, 0, "p");
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const key of ["TEXTURE_WRAP_S", "TEXTURE_WRAP_T"]) gl.texParameteri(gl.TEXTURE_2D, gl[key], gl.CLAMP_TO_EDGE);
+    for (const key of ["TEXTURE_MIN_FILTER", "TEXTURE_MAG_FILTER"]) gl.texParameteri(gl.TEXTURE_2D, gl[key], gl.LINEAR);
+    uniform = name => gl.getUniformLocation(program, name);
+    return true;
+  }
+  if (!setup()) return null;
+  canvas.addEventListener("webglcontextlost", e => e.preventDefault());
+  canvas.addEventListener("webglcontextrestored", setup);
+  return (image, time, wait) => {
+    if (gl.isContextLost()) return;
+    const w = image.width, h = image.height;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.uniform2f(uniform("size"), w, h);
+    gl.uniform1f(uniform("time"), time);
+    gl.uniform1f(uniform("seed"), calm ? 0 : paints % 97);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // Чтение точки ждёт видеокарту: нужно только для замера.
+    if (wait) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  };
+}
+const calm = !!window.matchMedia?.("(prefers-reduced-motion:reduce)").matches;
+
+function osdText(ctx, text, x, y, size, color = "#f2f2ee") {
+  ctx.font = `bold ${size}px "DejaVu Sans Mono",Menlo,monospace`;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#0a0a0a";
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+// Повторяет на холсте видимые надписи и линии страницы на тех же местах, в координатах экрана.
+// Обходит всю страницу на каждом кадре: для тысяч заездов в истории понадобится кеш.
+function mirror(ctx, scale, time) {
+  const walker = document.createTreeWalker($("app"), NodeFilter.SHOW_TEXT), range = document.createRange();
+  ctx.textBaseline = "middle";
+  for (let node; node = walker.nextNode();) {
+    const el = node.parentElement, box = el.getBoundingClientRect();
+    if (box.width < 2 || box.bottom < 0 || box.top > innerHeight || el.checkVisibility?.() === false) continue;
+    const size = parseFloat(getComputedStyle(el).fontSize), key = el.closest(".key:not(.small)");
+    const chosen = el.closest("[aria-pressed=true]:not(.key)");
+    const words = [...node.data.matchAll(/\S+/g)];
+    ctx.globalAlpha = el.closest(":disabled, .dim") ? .55 : 1;
+    words.forEach((word,i) => {
+      range.setStart(node, word.index);
+      range.setEnd(node, word.index + word[0].length);
+      const at = range.getBoundingClientRect(), y = at.top + at.height / 2;
+      if (!at.width) return;
+      if (chosen) {
+        ctx.fillStyle = "#f2f2ee";
+        ctx.fillRect(at.left - 5, at.top - 2, at.width + (i < words.length - 1 ? size : 10), at.height + 4);
+        ctx.font = `bold ${size}px "DejaVu Sans Mono",Menlo,monospace`;
+        ctx.fillStyle = "#1424b4";
+        return ctx.fillText(word[0].toUpperCase(), at.left, y);
+      }
+      osdText(ctx, word[0].toUpperCase(), at.left, y, size, el.closest("#warn, .bad") ? "#ffd75e" : undefined);
+      if (key && !i) osdText(ctx, key.matches(".stop") ? "■" : "[", at.left - size * 1.1, y, size);
+      if (key && i === words.length - 1 && !key.matches(".stop")) osdText(ctx, "]", at.right + size * .5, y, size);
+    });
+  }
+  ctx.globalAlpha = 1;
+  const dot = $("tally").firstElementChild.getBoundingClientRect();
+  if (dot.width && (calm || time % 1 < .65)) {
+    ctx.fillStyle = "#f01810";
+    ctx.beginPath();
+    ctx.arc(dot.left + dot.width / 2, dot.top + dot.height / 2, 7, 0, 7);
+    ctx.fill();
+  }
+  const seek = $("seek").getBoundingClientRect();
+  for (const shape of $("result").querySelectorAll("#chart rect, #chart path, #slides path")) {
+    const box = shape.getBoundingClientRect();
+    if (!box.width) continue;
+    const m = shape.getScreenCTM();
+    ctx.save();
+    ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+    if (shape.tagName === "rect") {
+      ctx.fillStyle = shape.matches(".on") ? "#ffb02e" : "#c0392b";
+      ctx.fillRect(...["x", "y", "width", "height"].map(k => +shape.getAttribute(k)));
+    } else {
+      const line = new Path2D(shape.getAttribute("d"));
+      for (const [color, width] of [["#0a0a0a", 6], ["#f2f2ee", 3]]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke(line);
+      }
+    }
+    ctx.restore();
+  }
+  if (seek.width) {
+    ctx.fillStyle = "#f2f2ee";
+    ctx.fillRect(seek.left + seek.width * $("seek").value / ($("seek").max || 1) - 2, seek.top, 4, seek.height);
+  }
+}
+
+// Вписывает видео в прямоугольник: cover обрезает края, иначе кадр виден целиком.
+function drawVideo(ctx, video, x, y, w, h, cover) {
+  const sw = video.videoWidth, sh = video.videoHeight;
+  if (!sw || !sh || video.readyState < 2) return;
+  const fit = Math[cover ? "max" : "min"](w / sw, h / sh);
+  ctx.drawImage(video, x + (w - sw * fit) / 2, y + (h - sh * fit) / 2, sw * fit, sh * fit);
+}
+
+function paintScreen() {
+  const signal = $("signal"), ctx = signal.getContext("2d"), began = performance.now(), time = calm ? 0 : began / 1000;
+  // Короткая сторона телефона: 270 точек. На большом экране точек больше, иначе мелкие буквы не читаются.
+  const scale = Math.max(.69, 270 / Math.min(innerWidth, innerHeight));
+  const w = Math.round(innerWidth * scale), h = Math.round(innerHeight * scale);
+  if (signal.width !== w || signal.height !== h) { signal.width = w; signal.height = h; }
+  paints++;
+  const date = new Date().toLocaleString(language, { day:"numeric", month:"numeric", year:"numeric", hour:"2-digit", minute:"2-digit" });
+  if ($("date").textContent !== date) $("date").textContent = date;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.fillStyle = "#1424b4";
+  ctx.fillRect(0, 0, innerWidth, innerHeight);
+  if (source.srcObject) drawVideo(ctx, source, 0, 0, innerWidth, innerHeight, true);
+  const box = $("playback").getBoundingClientRect();
+  if (box.width) {
+    drawVideo(ctx, $("playback"), box.left, box.top, box.width, box.height, false);
+    if ($("playback").paused) osdText(ctx, "PLAY ▶", box.left + 10, box.top + 20, 20);
+  }
+  mirror(ctx, scale, time);
+  if (speedText) osdText(ctx, speedText, 18, innerHeight / 2, 15);
+  tapeView?.(signal, time, measuring);
+  if (measuring) measure(began, time);
+}
+
+// Адрес с #fps показывает, сколько миллисекунд занимает экран и сколько заняла бы запись с полным эффектом.
+// Для записи 24 кадра в секунду на всё есть 41 мс.
+const measuring = globalThis.location?.hash === "#fps";
+let speedText = "", timings = [];
+function measure(began, time) {
+  const shown = performance.now();
+  if (source.srcObject) {
+    tapeProbe ??= makeTape(document.createElement("canvas"));
+    tapeProbe?.(frame, time, true);
+  }
+  timings.push([shown - began, performance.now() - shown, began]);
+  if (timings.length < 48) return;
+  const middle = k => timings.map(x => x[k]).sort((a,b) => a - b)[24].toFixed(1);
+  const fps = 47000 / (timings[47][2] - timings[0][2]);
+  speedText = fps.toFixed(0) + " FPS  " + middle(0) + " MS" + (source.srcObject ? "  REC " + middle(1) + " MS" : "");
+  timings = [];
+}
+
+function paintLoop(at) {
+  painting = requestAnimationFrame(paintLoop);
+  // Пока собирается ролик, экран обновляем редко: скорость нужна ролику.
+  if (at - paintedAt < (clipJob || calm ? 250 : 1000 / 24) - 4) return;
+  paintedAt = at;
+  try { paintScreen(); }
+  catch (err) {
+    // Надписи видны только на холсте. Если он сломался, возвращаем обычный вид.
+    console.error(err);
+    setTape(false);
+    $("warn").textContent = t("Вид VHS не работает в этом браузере.", "The VHS look doesn’t work in this browser.");
+  }
+}
 const source = $("source"), frame = $("frame");
 let recorder = null, drawing = null, videoDone = null, videoIssue = "", playbackURL = null;
 
@@ -613,6 +881,7 @@ function showCamera(active) {
   $("app").setAttribute("data-camera", String(active));
   source.hidden = $("window").hidden = !active;
   $("camera").setAttribute("aria-pressed", String(active));
+  $("cameraState").textContent = onOff(active);
 }
 
 function closeCamera() {
@@ -620,7 +889,6 @@ function closeCamera() {
   source.srcObject?.getTracks().forEach(track => track.stop());
   source.srcObject = null;
   showCamera(false);
-  setTape(false);
 }
 
 function interruptCamera() {
@@ -1088,6 +1356,12 @@ function drawClip(item, slides, video) {
 }
 
 let clipJob = null;
+$("playback").onclick = () => {
+  const video = $("playback");
+  if (!tape || clipJob) return;
+  if (video.paused) video.play().catch(() => {});
+  else video.pause();
+};
 // Renders in real time. Use WebCodecs if long runs need faster export.
 async function makeClip(item, csv) {
   const job = clipJob = {}, video = $("playback"), button = $("clip");
@@ -1167,7 +1441,7 @@ async function makeClip(item, csv) {
 function resetClip() {
   const video = $("playback");
   video.onended = video.onpause = video.onerror = video.onseeked = null;
-  video.controls = true;
+  video.controls = !tape; // в виде VHS плеер прозрачный, играет по нажатию на кадр
   video.muted = false;
   $("clip").disabled = $("seek").disabled = false;
 }
@@ -1387,6 +1661,8 @@ setInterval(() => {
   else if (!rate("g")) say(t("Нет сигнала GPS, запись неполная.", "GPS signal lost. Recording is incomplete."), true);
   else say(lock ? "" : t("Экран может погаснуть. Отключите автоблокировку в настройках.", "The screen may turn off. Disable Auto-Lock in Settings."));
 }, 250);
+setTape(false);
+showCamera(false);
 openDb().then(async d => {
   db = d;
   await restore();
