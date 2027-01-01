@@ -251,6 +251,7 @@ main:has(.stop) #tally::before { content:"● REC"; color:#ff6559; }
 <button id="act" class="main" disabled></button>
 <button id="sendRun" class="action" hidden data-en="Share run">Поделиться заездом</button>
 <small id="sendHint" hidden></small>
+<button id="clip" class="action" hidden></button>
 <button id="movie" class="action" hidden data-en="Save video">Сохранить видео</button>
 <button id="share" class="action" hidden data-en="Save CSV">Сохранить CSV</button>
 <button id="drop" class="action" hidden data-en="Delete recording">Удалить запись</button>
@@ -876,8 +877,236 @@ async function restore() {
 
 }
 
+// Port of phone.read() and events.detect(). tests/test_recorder_slides.py compares both versions.
+// Times are seconds from the start event. The side is where the nose points.
+function findSlides(text) {
+  const MIN_SPEED = 5, STOP_SPEED = 0.5, STOP_DURATION = 2, MAX_GPS_GAP = 1.5, G = 9.81;
+  const MIN_LATERAL = 0.06, MIN_EXCESS = 3, MIN_DURATION = 0.5, MAX_PAUSE = 0.5;
+  const fail = issue => ({ slides:[], issue });
+  const dot = (a,b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+  const cross = (a,b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
+  const unit = a => a.map(x => x / Math.hypot(...a));
+  const radians = deg => deg * Math.PI / 180;
+
+  const motion = new Map(), gps = new Map();
+  let began = null;
+  for (const line of text.split("\n")) {
+    const f = line.split(","), at = +f[1];
+    if (f[0] === "e" && f[2] === "start") began ??= at;
+    else if (f[0] === "m" && [1,2,3,4,8,9,10].every(k => f[k])) motion.set(at, [2,3,4,8,9,10].map(k => +f[k]));
+    else if (f[0] === "g") gps.set(at, f[6] ? +f[6] : -1);
+  }
+  const ordered = map => [...map].sort((a,b) => a[0] - b[0]).map(([at,v]) => [(at - began) / 1000, v]);
+  const samples = ordered(motion), fixes = ordered(gps).filter(([,v]) => v >= 0);
+  const time = samples.map(x => x[0]), n = time.length;
+  if (n < 2) return fail(t("Нет данных гироскопа.", "No gyroscope data."));
+  if (time.some((x,i) => i && x - time[i-1] > 0.5)) return fail(t("В данных гироскопа есть пропуск.", "Gyroscope data has a gap."));
+  if (fixes.length < 2) return fail(t("Нет скорости GPS.", "No GPS speed."));
+  if (!fixes.some(([,v]) => v >= MIN_SPEED)) return fail(t("Скорость ниже 18 км/ч.", "Speed stayed below 18 km/h."));
+
+  function average(at, xs) {
+    const out = [];
+    let total = 0, i = 0, j = 0;
+    for (const x of at) {
+      while (j < at.length && at[j] <= x + 0.25 + 1e-9) total += xs[j++];
+      while (at[i] < x - 0.25 - 1e-9) total -= xs[i++];
+      out.push(total / (j - i));
+    }
+    return out;
+  }
+  function speedAt(x) {
+    let low = 0, high = fixes.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (fixes[mid][0] <= x) low = mid + 1; else high = mid;
+    }
+    if (!low || x > fixes.at(-1)[0]) return NaN;
+    const [a, v] = fixes[low-1];
+    if (a === x) return v;
+    const [b, w] = fixes[low];
+    return b - a > MAX_GPS_GAP ? NaN : v + (x - a) / (b - a) * (w - v);
+  }
+  function still() {
+    const axes = [0,1,2,3,4,5].map(k => average(time, samples.map(x => x[1][k])));
+    for (let i = 0, j = 0; j < n; j++) {
+      if (time[j] - time[i] < STOP_DURATION) continue;
+      const a = time[i], b = time[j], near = fixes.filter(([x]) => x >= a - 1 && x <= b + 1);
+      const stopped = near.length >= 2 && near[0][0] <= a + 1 && near.at(-1)[0] >= b - 1 &&
+        near.every(([x,v],k) => v < STOP_SPEED && (!k || x - near[k-1][0] <= MAX_GPS_GAP));
+      if (stopped) {
+        const parts = axes.map(xs => xs.slice(i, j + 1));
+        const means = parts.map(xs => xs.reduce((sum,x) => sum + x, 0) / xs.length);
+        const variance = parts.map((xs,k) => xs.reduce((sum,x) => sum + (x - means[k]) ** 2, 0) / xs.length);
+        if (Math.sqrt(variance[0] + variance[1] + variance[2]) < 0.3 &&
+            Math.sqrt(variance[3] + variance[4] + variance[5]) < 1) return [means.slice(0,3), means.slice(3)];
+      }
+      while (time[i] < a + 0.5) i++;
+    }
+    return null;
+  }
+  const rest = still();
+  if (!rest) return fail(t("Нет двух секунд покоя на стоянке.", "No 2-second standstill found."));
+  const [gravity, zero] = rest, up = unit(gravity.map(x => -x));
+  const rate = samples.map(([,v]) => dot([v[3] - zero[0], v[4] - zero[1], v[5] - zero[2]], up));
+  const flat = samples.map(([,v]) => {
+    const a = gravity.map((g,k) => v[k] - g), h = dot(a, up);
+    return a.map((x,k) => x - h * up[k]);
+  });
+  const ahead = [0,0,0];
+  average(time, rate).forEach((r,i) => {
+    const dv = speedAt(time[i] + 0.5) - speedAt(time[i] - 0.5);
+    if (Math.abs(r) < 5 && Math.abs(dv) > 0.5) for (let k = 0; k < 3; k++) ahead[k] += dv * flat[i][k];
+  });
+  if (!ahead.some(Boolean)) return fail(t("Нет разгона на прямой.", "No acceleration on a straight found."));
+  const left = cross(up, unit(ahead));
+  const lateral = flat.map(a => dot(a, left) / G), speeds = time.map(speedAt);
+
+  const slides = [];
+  function detect(from, to) {
+    const at = time.slice(from, to), yaw = average(at, rate.slice(from, to)), side = average(at, lateral.slice(from, to));
+    let current = null;
+    at.forEach((x,i) => {
+      const excess = speeds[from+i] * radians(yaw[i]) - G * side[i];
+      if (current && (current.sign * side[i] < -MIN_LATERAL || x - current.last > MAX_PAUSE)) current = null;
+      if (!current && Math.abs(excess) >= MIN_EXCESS && side[i] * excess > 0) {
+        current = { first:x, last:x, sign:Math.sign(excess) };
+        slides.push(current);
+      }
+      if (current && current.sign * side[i] >= MIN_LATERAL) current.last = x;
+    });
+  }
+  // Samples are at most MAX_PAUSE apart here, so only missing or low speed splits the run.
+  for (let i = 0, start = 0; i <= n; i++) {
+    if (i < n && speeds[i] >= MIN_SPEED) continue;
+    if (start < i) detect(start, i);
+    start = i + 1;
+  }
+  return { slides:slides.filter(s => s.last - s.first >= MIN_DURATION), issue:"" };
+}
+
+function drawClip(item, slides, video) {
+  const ctx = frame.getContext("2d"), w = frame.width, h = frame.height, panel = 320;
+  const now = video.currentTime, sw = video.videoWidth;
+  // drawFrame() burns live speed into the bottom strip. Drop it: the panel shows speed.
+  const sh = video.videoHeight - 0.1 * Math.min(sw, video.videoHeight);
+  const fit = Math.min(w / sw, (h - panel) / sh);
+  ctx.fillStyle = "#101318";
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(video, 0, 0, sw, sh, (w - sw*fit) / 2, (h - panel - sh*fit) / 2, sw*fit, sh*fit);
+  function label(text, font, color, x, y, align = "left", width = undefined) {
+    ctx.font = font + " system-ui, sans-serif";
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.fillText(text, x, y, width);
+  }
+  const fix = item.points.filter(([at]) => at <= now * 1000).at(-1);
+  label(fix && now * 1000 - fix[0] <= 3000 ? String(fix[1]) : "--", "800 150px", "white", 40, h - 150);
+  label(t("км/ч", "km/h"), "600 40px", "#aab3c2", 46, h - 95);
+  label("Drift Telemetry", "italic 800 28px", "#aab3c2", 46, h - 36);
+  // Keep the final duration readable for 1.5 s after the slide.
+  const slide = slides.filter(s => now >= s.first && now < s.last + 1.5).at(-1);
+  if (!slide) return;
+  const seconds = (Math.min(now, slide.last) - slide.first).toFixed(1).replace(".", t(",", "."));
+  label(t("ЗАНОС", "SLIDE"), "800 44px", "#ff6559", w - 40, h - 250, "right");
+  label(seconds + t(" с", " s"), "800 100px", "white", w - 40, h - 150, "right", 300);
+  // The side is unreliable in the first 0.5 s. See events.detect(side_delay).
+  if (now >= slide.first + 0.5)
+    label(slide.sign > 0 ? t("носом влево", "nose left") : t("носом вправо", "nose right"), "600 40px", "white", w - 40, h - 95, "right");
+}
+
+let clipJob = null;
+// Renders in real time. Use WebCodecs if long runs need faster export.
+async function makeClip(item, csv) {
+  const job = clipJob = {}, video = $("playback"), button = $("clip");
+  const lost = () => clipJob !== job;
+  let stream, recording, timer, clip = null, full = false;
+  button.disabled = $("seek").disabled = true;
+  video.controls = false;
+  say("");
+  try {
+    const { slides, issue } = findSlides(await csv.text());
+    if (lost()) return;
+    video.pause();
+    video.muted = true;
+    if (video.currentTime) await new Promise(resolve => { video.onseeked = resolve; video.currentTime = 0; });
+    if (lost()) return;
+    frame.width = 720;
+    frame.height = 1280;
+    const draw = () => {
+      drawClip(item, slides, video);
+      const text = t("Собираем ролик · ", "Making clip · ") + duration(video.currentTime * 1000) + " / " + duration(item.ms);
+      if (button.textContent !== text) button.textContent = text;
+    };
+    draw();
+    stream = frame.captureStream(24);
+    recording = new MediaRecorder(stream);
+    const chunks = [];
+    let bytes = 0;
+    const stopped = new Promise(resolve => { recording.onstop = resolve; });
+    if (!lock) await keepAwake();
+    await video.play();
+    if (lost()) return;
+    const finished = new Promise(resolve => {
+      job.cancel = () => resolve(false);
+      video.onended = () => resolve(true);
+      video.onpause = () => { if (!video.ended) resolve(false); };
+      video.onerror = recording.onerror = job.cancel;
+      recording.ondataavailable = e => {
+        if (!e.data.size) return;
+        chunks.push(e.data);
+        bytes += e.data.size;
+        // Same in-memory bound as startVideo().
+        if (bytes >= 96*1024*1024) { full = true; resolve(true); }
+      };
+    });
+    recording.start(1000);
+    timer = setInterval(draw, 1000/24);
+    const done = await finished;
+    if (lost()) return;
+    if (!done) throw new Error();
+    clearInterval(timer);
+    recording.stop();
+    await stopped;
+    if (lost()) return;
+    if (!bytes) throw new Error();
+    const type = chunks[0].type || recording.mimeType;
+    clip = new File(chunks, "drift-" + item.id + "-9x16." + (type.startsWith("video/mp4") ? "mp4" : "webm"), { type });
+    say((issue ? t("В ролике только скорость. ", "The clip shows speed only. ") + issue :
+      t("Найдено заносов: ", "Slides found: ") + slides.length + t(". Поиск экспериментальный, проверьте ролик.", ". Detection is experimental, check the clip.")) +
+      (full ? t(" Ролик обрезан на 96 МБ.", " The clip was cut at 96 MB.") : ""));
+  } catch {
+    if (!lost()) say(t("Ролик не собран. Не сворачивайте страницу и не ставьте видео на паузу.", "Couldn’t make the clip. Keep the page open and don’t pause the video."), true);
+  } finally {
+    clearInterval(timer);
+    if (recording?.state === "recording") recording.stop();
+    stream?.getTracks().forEach(track => track.stop());
+    if (!lost()) {
+      clipJob = null;
+      resetClip();
+      video.pause();
+      // Sharing needs a fresh tap: the first one has expired by now.
+      button.textContent = clip ? t("Сохранить ролик 9:16", "Save 9:16 clip") : t("Сделать ролик 9:16", "Make 9:16 clip");
+      if (clip) button.onclick = () => exportFile(clip);
+    }
+  }
+}
+
+function resetClip() {
+  const video = $("playback");
+  video.onended = video.onpause = video.onerror = video.onseeked = null;
+  video.controls = true;
+  video.muted = false;
+  $("clip").disabled = $("seek").disabled = false;
+}
+
 function screen(view, phase, title, stored = false) {
   preparation.length = 0;
+  const job = clipJob;
+  clipJob = null;
+  job?.cancel?.();
+  resetClip();
+  $("clip").hidden = true;
+  $("clip").onclick = null;
   const home = view === "home", rec = view === "rec", result = view === "result";
   if (!home && !rec) closeCamera();
   if (playbackURL) {
@@ -999,6 +1228,11 @@ function review(item, prev) {
         t("Файл .drift с данными заезда. Получатель откроет его в истории.", "One .drift file with run data. Open it from History.");
       $("sendRun").onclick = () => exportFile(packRun(csv, item.video));
       $("sendRun").disabled = $("share").disabled = false;
+      if (item.video && window.MediaRecorder && frame.captureStream) {
+        $("clip").textContent = t("Сделать ролик 9:16", "Make 9:16 clip");
+        $("clip").onclick = () => makeClip(item, csv);
+        $("clip").hidden = false;
+      }
     }).catch(() => {
       if (run === item.id && !$("result").hidden) $("warn").textContent += t(" Не удалось подготовить файл.", " Couldn’t prepare the file.");
     });
@@ -1037,6 +1271,7 @@ document.addEventListener("visibilitychange", async () => {
   if (document.visibilityState === "hidden") {
     preparation.length = 0;
     if (source.srcObject) interruptCamera();
+    clipJob?.cancel?.();
     return flush();
   }
   if (state === "rec") $("warn").textContent = t("Safari сворачивали: в записи есть пропуск.", "Safari was in the background. Recording has a gap.");
